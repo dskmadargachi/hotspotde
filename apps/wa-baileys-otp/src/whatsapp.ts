@@ -208,13 +208,19 @@ export class WhatsAppManager {
     const masked = maskPhone(jid.split('@')[0] ?? '');
 
     const results = await this.sock.onWhatsApp(jid);
-    const exists = results?.[0]?.exists;
-    if (!exists) {
+    const result = results?.[0] as
+      | { exists?: boolean; jid?: string; lid?: string }
+      | undefined;
+    if (!result?.exists) {
       this.logger.warn({ phone: masked }, 'Recipient is not on WhatsApp; OTP not sent');
       throw new NotOnWhatsAppError();
     }
 
-    const sent = await this.sock.sendMessage(jid, { text });
+    // WhatsApp now routes many accounts via LID; sending to the raw phone
+    // JID can fail with bad-request in assertSessions. Prefer the LID /
+    // canonical JID returned by onWhatsApp.
+    const target = result.lid ?? result.jid ?? jid;
+    const sent = await this.sock.sendMessage(target, { text });
     const messageId = sent?.key?.id ?? null;
     this.logger.info({ phone: masked, messageId }, 'WhatsApp OTP message sent');
     return messageId;
