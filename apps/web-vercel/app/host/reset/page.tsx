@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { CheckCircle2 } from "lucide-react";
+import { Card, Eyebrow, PillButton, PillLink } from "@/components/ui";
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
@@ -30,24 +32,31 @@ export default function ResetPasswordPage() {
     if (error) setError(error.message); else setDone(true);
   }
 
+  const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3.5 outline-none ring-accent/40 focus:ring-2";
   return (
-    <div className="pt-4">
-      <h1 className="text-2xl font-bold">Notun password bosao</h1>
+    <div className="space-y-5">
+      <div className="pt-2">
+        <Eyebrow>Host account</Eyebrow>
+        <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">Notun password bosao</h1>
+      </div>
       {done ? (
-        <div className="mt-4 max-w-md rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5">
-          <p className="font-semibold text-leaf-700">Password bodle geche ✓</p>
-          <a href="/host" className="mt-3 inline-block rounded-xl bg-leaf-600 px-5 py-2.5 font-semibold text-white">Host Dashboard-e jao</a>
-        </div>
+        <Card>
+          <CheckCircle2 aria-hidden size={48} className="text-leaf-600" strokeWidth={1.8} />
+          <p className="mt-3 font-bold">Password bodle geche</p>
+          <PillLink href="/host" className="mt-4">Host Dashboard-e jao</PillLink>
+        </Card>
       ) : (
-        <form onSubmit={submit} className="mt-4 max-w-md rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5">
-          <p className="text-sm text-ink/60">{email ? `${email} account-er jonno notun password dao.` : "Email-er reset link theke ele ekhane notun password bosate parbe."}</p>
-          {error && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</p>}
-          <label htmlFor="new-password" className="mt-3 block text-sm font-medium">Notun password</label>
-          <input id="new-password" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-leaf-100 px-3 py-2.5" />
-          <label htmlFor="confirm-password" className="mt-3 block text-sm font-medium">Abar password</label>
-          <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-1 w-full rounded-xl border border-leaf-100 px-3 py-2.5" />
-          <button disabled={busy} className="mt-4 w-full rounded-xl bg-leaf-600 px-5 py-3 font-semibold text-white disabled:opacity-60">{busy ? "Save hocche…" : "Password save koro"}</button>
-        </form>
+        <Card>
+          <form onSubmit={submit}>
+            <p className="text-sm leading-relaxed text-ink/55">{email ? `${email} account-er jonno notun password dao.` : "Email-er reset link theke ele ekhane notun password bosate parbe."}</p>
+            {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+            <label htmlFor="new-password" className="mt-5 block text-sm font-semibold">Notun password</label>
+            <input id="new-password" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
+            <label htmlFor="confirm-password" className="mt-4 block text-sm font-semibold">Abar password</label>
+            <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputCls} />
+            <PillButton disabled={busy} className="mt-5">{busy ? "Save hocche…" : "Password save koro"}</PillButton>
+          </form>
+        </Card>
       )}
     </div>
   );

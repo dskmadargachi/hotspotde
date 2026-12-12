@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const from = process.env.RESEND_FROM || "payouts@hotspotde.in";
   const subject = kind === "payout" ? `Hotspot De payout ₹${amountInr} — ${period}` : "Hotspot De: your router appears offline";
   const html = kind === "payout"
-    ? `<p>Namaste ${hostName},</p><p>Your Hotspot De earnings payout for <b>${period}</b> of <b>₹${amountInr}</b> (30% revenue share) has been sent to your UPI${upiRef ? ` (ref: ${upiRef})` : ""}.</p><p>Thank you for sharing your internet with the community! 📶</p><p>— Team Hotspot De</p>`
+    ? `<p>Namaste ${hostName},</p><p>Your Hotspot De earnings payout for <b>${period}</b> of <b>₹${amountInr}</b> (30% revenue share) has been sent to your UPI${upiRef ? ` (ref: ${upiRef})` : ""}.</p><p>Thank you for sharing your internet with the community!</p><p>— Team Hotspot De</p>`
     : `<p>Namaste ${hostName},</p><p>Your Hotspot De router has been offline for a while, so guests cannot connect and earnings are paused. Please check power and broadband, then restart the router.</p><p>— Team Hotspot De</p>`;
   try {
     const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({ from: `Hotspot De <${from}>`, to, subject, html });

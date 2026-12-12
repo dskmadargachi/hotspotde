@@ -4,6 +4,8 @@ import { useSearchParams } from "next/navigation";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { dict, type Lang } from "@/lib/i18n";
 import { PACKS, type PackId } from "@/lib/packs";
+import { CheckCircle2, Store } from "lucide-react";
+import { Card, DemoBadge, Eyebrow, PillButton } from "@/components/ui";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.hotspotde.in").replace(/\/$/, "");
 const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -87,78 +89,84 @@ function LoginInner() {
   }
 
   const mmss = `${String(Math.floor(secondsLeft / 3600)).padStart(2, "0")}:${String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
-  const inputCls = "w-full rounded-xl border border-leaf-100 bg-white px-4 py-3 text-lg tracking-wide";
-  const btnCls = "w-full rounded-xl bg-leaf-600 px-4 py-3.5 font-semibold text-white disabled:opacity-50";
+  const inputCls = "w-full rounded-2xl bg-appbg px-4 py-3.5 text-lg font-medium tracking-wide outline-none ring-accent/40 focus:ring-2";
 
   return (
-    <div className="mx-auto max-w-md pt-4">
-      <div className="flex items-start justify-between gap-3">
-        <div><h1 className="text-2xl font-bold">{t.welcome}</h1><p className="text-sm text-ink/60">{t.tagline}</p></div>
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3 pt-2">
+        <div>
+          <Eyebrow>{t.tagline}</Eyebrow>
+          <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{t.welcome}</h1>
+        </div>
         <LanguageSwitcher lang={lang} setLang={setLang} />
       </div>
-      {DEMO && <p className="mt-3 inline-block rounded-full bg-marigold-400/30 px-3 py-1 text-xs font-bold text-marigold-500">{t.demoBadge} — any OTP works</p>}
-      {!sessionId && !DEMO && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">{t.sessionMissing}</p>}
-      {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200">{error}</p>}
+      {DEMO && <p><DemoBadge label={`${t.demoBadge} — any OTP works`} /></p>}
+      {!sessionId && !DEMO && <p role="alert" className="rounded-3xl bg-amber-50 p-4 text-sm font-medium text-amber-800 ring-1 ring-amber-200">{t.sessionMissing}</p>}
+      {error && <p role="alert" className="rounded-3xl bg-red-50 p-4 text-sm font-medium text-red-700 ring-1 ring-red-200">{error}</p>}
 
-      <div className="mt-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+      <Card>
         {step === "phone" && (
           <form onSubmit={requestOtp} noValidate>
-            <h2 className="font-semibold">{t.enterMobile}</h2><p className="mt-1 text-sm text-ink/60">{t.mobileHint}</p>
-            <label htmlFor="phone" className="mt-4 block text-sm font-medium">{t.mobileLabel}</label>
-            <div className="mt-1 flex items-center gap-2"><span className="rounded-xl bg-leaf-50 px-3 py-3 font-medium">+91</span>
+            <h2 className="text-lg font-bold tracking-tight">{t.enterMobile}</h2><p className="mt-1 text-sm text-ink/55">{t.mobileHint}</p>
+            <label htmlFor="phone" className="mt-5 block text-sm font-semibold">{t.mobileLabel}</label>
+            <div className="mt-1.5 flex items-center gap-2"><span className="rounded-2xl bg-appbg px-3.5 py-3.5 font-bold">+91</span>
               <input id="phone" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} placeholder="98765 43210" className={inputCls} aria-invalid={phone.length > 0 && !validPhone} /></div>
-            <button disabled={busy} className={`${btnCls} mt-4`}>{busy ? t.sending : t.sendOtp}</button>
+            <PillButton disabled={busy} className="mt-5">{busy ? t.sending : t.sendOtp}</PillButton>
           </form>
         )}
         {step === "otp" && (
           <form onSubmit={verifyOtp} noValidate>
-            <h2 className="font-semibold">{t.enterOtp}</h2><p className="mt-1 text-sm text-ink/60">{t.otpHint} (+91 {phone})</p>
-            <label htmlFor="otp" className="mt-4 block text-sm font-medium">{t.otpLabel}</label>
+            <h2 className="text-lg font-bold tracking-tight">{t.enterOtp}</h2><p className="mt-1 text-sm text-ink/55">{t.otpHint} (+91 {phone})</p>
+            <label htmlFor="otp" className="mt-5 block text-sm font-semibold">{t.otpLabel}</label>
             <input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" className={`${inputCls} mt-1 text-center text-2xl tracking-[0.5em]`} />
-            <button disabled={busy} className={`${btnCls} mt-4`}>{busy ? t.verifying : t.verify}</button>
-            <div className="mt-3 flex justify-between text-sm">
-              <button type="button" className="text-leaf-600 underline" onClick={() => setStep("phone")}>{t.changeNumber}</button>
-              <button type="button" className="text-leaf-600 underline" onClick={() => requestOtp()}>{t.resend}</button>
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" className={`${inputCls} mt-1.5 text-center text-2xl tracking-[0.5em]`} />
+            <PillButton disabled={busy} className="mt-5">{busy ? t.verifying : t.verify}</PillButton>
+            <div className="mt-4 flex justify-between text-sm font-semibold">
+              <button type="button" className="text-ink/70 underline" onClick={() => setStep("phone")}>{t.changeNumber}</button>
+              <button type="button" className="text-ink/70 underline" onClick={() => requestOtp()}>{t.resend}</button>
             </div>
           </form>
         )}
         {step === "pack" && (
           <form onSubmit={checkout}>
-            <h2 className="font-semibold">{t.choosePack}</h2>
-            <fieldset className="mt-3 space-y-2"><legend className="sr-only">{t.choosePack}</legend>
+            <h2 className="text-lg font-bold tracking-tight">{t.choosePack}</h2>
+            <fieldset className="mt-4 space-y-2.5"><legend className="sr-only">{t.choosePack}</legend>
               {PACKS.map((p) => (
-                <label key={p.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-4 ${packId === p.id ? "border-leaf-600 bg-leaf-50 ring-1 ring-leaf-600" : "border-leaf-100"}`}>
+                <label key={p.id} className={`flex cursor-pointer items-center justify-between rounded-3xl p-4 transition ${packId === p.id ? "bg-coal text-white shadow-card" : "bg-appbg"}`}>
                   <span className="flex items-center gap-3">
-                    <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#17613a]" />
-                    <span><span className="font-semibold">{t[p.labelKey]}{p.subKey ? ` · ${t[p.subKey]}` : ""}</span>
-                    <span className="block text-xs text-ink/55">{t.unlimited}{p.id === "hour1" ? ` · ${t.mostPopular}` : ""}</span></span>
+                    <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#2f6bff]" />
+                    <span><span className="font-bold">{t[p.labelKey]}{p.subKey ? ` · ${t[p.subKey]}` : ""}</span>
+                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t.unlimited}{p.id === "hour1" ? ` · ${t.mostPopular}` : ""}</span></span>
                   </span>
-                  <span className="text-xl font-bold text-leaf-700">{p.priceInr === 0 ? "₹0" : `₹${p.priceInr}`}</span>
+                  <span className="text-xl font-bold tracking-tight">{p.priceInr === 0 ? "₹0" : `₹${p.priceInr}`}</span>
                 </label>
               ))}
             </fieldset>
             {pack.priceInr > 0 && (<>
-              <p className="mt-4 text-sm text-ink/60">{t.upiHint}</p>
-              <label htmlFor="upi" className="mt-2 block text-sm font-medium">{t.upiId}</label>
-              <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1 text-base`} autoComplete="off" />
+              <p className="mt-5 text-sm text-ink/55">{t.upiHint}</p>
+              <label htmlFor="upi" className="mt-2 block text-sm font-semibold">{t.upiId}</label>
+              <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1.5 text-base`} autoComplete="off" />
             </>)}
-            <button disabled={busy} className={`${btnCls} mt-4`}>{busy ? t.processing : pack.priceInr === 0 ? t.startFree : `${t.payUpi} · ₹${pack.priceInr}`}</button>
+            <PillButton disabled={busy} className="mt-5">{busy ? t.processing : pack.priceInr === 0 ? t.startFree : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
           </form>
         )}
         {step === "done" && (
-          <div className="text-center" aria-live="polite">
-            <p aria-hidden className="text-5xl">✅</p>
-            <h2 className="mt-2 text-xl font-bold text-leaf-700">{t.connected}</h2>
-            <p className="mt-1 text-sm text-ink/60">{t.connectedHint}</p>
-            <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-ink/50">{t.timeLeft}</p>
-            <p className="font-mono text-4xl font-bold tabular-nums">{mmss}</p>
+          <div className="py-2 text-center" aria-live="polite">
+            <CheckCircle2 aria-hidden size={56} className="mx-auto text-leaf-600" strokeWidth={1.8} />
+            <h2 className="mt-3 text-xl font-bold tracking-tight">{t.connected}</h2>
+            <p className="mt-1 text-sm text-ink/55">{t.connectedHint}</p>
+            <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink/45">{t.timeLeft}</p>
+            <p className="mt-1 font-mono text-4xl font-bold tabular-nums tracking-tight">{mmss}</p>
           </div>
         )}
-      </div>
-      <p className="mt-4 text-center text-xs text-ink/50">{t.terms}</p>
-      <p className="mt-2 text-center text-sm"><a href="/host" className="font-medium text-leaf-600 underline">{t.hostLink}</a></p>
+      </Card>
+      <p className="px-2 text-center text-xs leading-relaxed text-ink/50">{t.terms}</p>
+      <p className="text-center">
+        <a href="/host" className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-soft">
+          <Store size={15} aria-hidden /> {t.hostLink.replace(" →", "")}
+        </a>
+      </p>
     </div>
   );
 }

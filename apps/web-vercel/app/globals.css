@@ -2,5 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 html { -webkit-text-size-adjust: 100%; }
-body { background:#f7f5ef; color:#14201a; }
-:focus-visible { outline:3px solid #e69a12; outline-offset:2px; }
+body { background:#e8ebf0; color:#171a21; }
+:focus-visible { outline:3px solid #2f6bff; outline-offset:2px; }
+input[type="range"] { accent-color:#171a21; }
