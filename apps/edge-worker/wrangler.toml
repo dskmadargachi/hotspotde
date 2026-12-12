@@ -1,0 +1,55 @@
+# Hotspot De — Cloudflare Worker (api.hotspotde.in + auth.hotspotde.in proxy)
+# Free tier: Workers + KV + R2 + Workers AI.
+# Create resources first, then paste the IDs below:
+#   npx wrangler kv namespace create SESSIONS
+#   npx wrangler r2 bucket create hotspotde-logs
+name = "hotspotde-api"
+main = "src/index.ts"
+compatibility_date = "2024-12-18"
+workers_dev = true
+
+# Custom domains (zone hotspotde.in must be on Cloudflare).
+# api.hotspotde.in  -> this Worker (all API / NDS / captive routes)
+# auth.hotspotde.in -> this Worker, proxied in src/index.ts to SUPABASE_URL
+#                      (avoids Indian ISP DNS blocks of *.supabase.co)
+routes = [
+  { pattern = "api.hotspotde.in", custom_domain = true },
+  { pattern = "auth.hotspotde.in", custom_domain = true },
+]
+
+# Session cache + openNDS authmon approval queue
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+preview_id = "REPLACE_WITH_KV_PREVIEW_ID"
+
+# PM-WANI compliance logs (retain 1 year; set an R2 lifecycle rule to expire after 365 days)
+[[r2_buckets]]
+binding = "LOGS"
+bucket_name = "hotspotde-logs"
+preview_bucket_name = "hotspotde-logs-preview"
+
+# Workers AI (UI translation)
+[ai]
+binding = "AI"
+
+[vars]
+PORTAL_URL = "https://portal.hotspotde.in"
+VENUE_INFO_URL = "https://portal.hotspotde.in"
+# WhatsApp OTP microservice, exposed via Cloudflare Tunnel:
+WA_SERVICE_URL = "https://wa-internal.hotspotde.in"
+# Supabase project URL proxied at auth.hotspotde.in (not a secret):
+SUPABASE_URL = "https://REPLACE_WITH_PROJECT_REF.supabase.co"
+# Dev-only escape hatches — MUST stay "false" in production:
+ALLOW_PLAIN_FAS = "false"
+EXPOSE_OTP_IN_DEV = "false"
+
+# Secrets — never commit values. Set with `npx wrangler secret put <NAME>`:
+#   DATABASE_URL      Neon serverless Postgres connection string
+#   FAS_KEY           openNDS FAS key: 32-byte key as base64 or 64-char hex
+#                     (any other string is SHA-256-derived; see README)
+#   WA_API_SECRET     Shared secret sent as X-API-Secret to the Baileys service
+#   GUEST_JWT_SECRET  HS256 signing secret for guest JWTs (long random string)
+#   OTP_PEPPER        Pepper mixed into OTP hashes before storage
+#   AUTHMON_SECRET    OPTIONAL. If set, POST /nds/auth requires header
+#                     x-authmon-secret. Leave unset until the router can send it.

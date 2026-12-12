@@ -1,0 +1,9 @@
+node_modules
+dist
+auth_info
+.env
+.env.*
+!.env.example
+*.log
+.git
+README.md

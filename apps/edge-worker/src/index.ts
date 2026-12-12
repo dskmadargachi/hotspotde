@@ -1,0 +1,275 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { sha256Hex, signGuestJwt, verifyGuestJwt } from "./crypto";
+import { insertGuestSession } from "./db";
+import { writeComplianceLog } from "./logging";
+import {
+  computeRhid, decryptFas, drainQueue, gatewayOf, getSession, parseAuthmonGateway,
+  putSession, queueApproval, type FasParams,
+} from "./nds";
+import { checkOtpRateLimit, createAndSendOtp, normalizeIndianPhone, verifyOtp } from "./otp";
+import { PACKS, type Env, type SessionRecord } from "./types";
+
+const app = new Hono<{ Bindings: Env }>();
+
+const portalUrl = (env: Env) => (env.PORTAL_URL ?? "https://portal.hotspotde.in").replace(/\/$/, "");
+
+// --- Security headers on every response ---
+app.use("*", async (c, next) => {
+  await next();
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  c.header("Cache-Control", "no-store");
+});
+
+// --- CORS: portal origin only (localhost allowed only in plain-FAS dev mode) ---
+app.use("*", async (c, next) => {
+  const allowed = [new URL(portalUrl(c.env)).origin];
+  if (c.env.ALLOW_PLAIN_FAS === "true") allowed.push("http://localhost:3000");
+  return cors({
+    origin: (origin) => (allowed.includes(origin) ? origin : null),
+    allowMethods: ["GET", "POST", "OPTIONS"],
+    allowHeaders: ["content-type", "authorization"],
+    maxAge: 86400,
+  })(c, next);
+});
+
+app.onError((err, c) => {
+  console.error("unhandled", err);
+  return c.json({ error: "internal_error" }, 500);
+});
+app.notFound((c) => c.json({ error: "not_found" }, 404));
+
+app.get("/", (c) => c.json({ service: "hotspotde-api", ok: true }));
+app.get("/health", (c) => c.json({ ok: true, service: "hotspotde-api", time: new Date().toISOString() }));
+
+// --- RFC 8908 Captive Portal API ---
+app.get("/captive-api", async (c) => {
+  const sessionId = c.req.query("session");
+  const session = sessionId ? await getSession(c.env, sessionId) : null;
+  const now = Date.now();
+  const approved = !!session && session.status === "approved" && !!session.expiresAt
+    && new Date(session.expiresAt).getTime() > now;
+  const body: Record<string, unknown> = {
+    captive: !approved,
+    "user-portal-url": `${portalUrl(c.env)}/login${sessionId ? `?session=${encodeURIComponent(sessionId)}` : ""}`,
+    "venue-info-url": c.env.VENUE_INFO_URL ?? portalUrl(c.env),
+    "can-extend-session": true,
+  };
+  if (approved && session?.expiresAt) {
+    body["seconds-remaining"] = Math.max(0, Math.floor((new Date(session.expiresAt).getTime() - now) / 1000));
+  }
+  return c.json(body, 200, { "Content-Type": "application/captive+json" });
+});
+
+// --- openNDS FAS Level 3 entry point ---
+app.get("/nds/auth", async (c) => {
+  let params: FasParams;
+  const fas = c.req.query("fas");
+  try {
+    if (fas) {
+      params = await decryptFas(c.env, fas, c.req.query("iv") ?? null);
+    } else if (c.env.ALLOW_PLAIN_FAS === "true" && c.req.query("hid")) {
+      // LOCAL DEV ONLY: plain query params, no encryption. Never enable in prod.
+      params = {
+        hid: c.req.query("hid")!,
+        gatewayname: c.req.query("gatewayname"),
+        gatewaymac: c.req.query("gatewaymac"),
+        clientmac: c.req.query("clientmac"),
+        clientip: c.req.query("clientip"),
+      };
+    } else {
+      return c.json({ error: "missing_fas_payload" }, 400);
+    }
+  } catch (err) {
+    console.error("fas decrypt failed", err);
+    return c.json({ error: "invalid_fas_payload" }, 400);
+  }
+
+  const sessionId = crypto.randomUUID();
+  const session: SessionRecord = {
+    sessionId,
+    hid: params.hid,
+    rhid: await computeRhid(c.env, params.hid),
+    gateway: gatewayOf(params),
+    gatewayMac: params.gatewaymac,
+    clientMac: params.clientmac,
+    clientIp: params.clientip,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  await putSession(c.env, session, 3600);
+  return c.redirect(`${portalUrl(c.env)}/login?session=${sessionId}`, 302);
+});
+
+// --- openNDS authmon polling: router pulls queued approvals ---
+app.post("/nds/auth", async (c) => {
+  if (c.env.AUTHMON_SECRET) {
+    const provided = c.req.header("x-authmon-secret") ?? "";
+    if (provided !== c.env.AUTHMON_SECRET) return c.text("", 401);
+  }
+  const gateway = await parseAuthmonGateway(c.req.raw);
+  const lines = await drainQueue(c.env, gateway);
+  return c.text(lines.length ? lines.join("\n") + "\n" : "", 200);
+});
+
+// --- OTP request ---
+app.post("/api/otp/request", async (c) => {
+  const body = await c.req.json().catch(() => null) as { phone?: unknown; sessionId?: unknown } | null;
+  const phone = normalizeIndianPhone(body?.phone);
+  if (!phone) return c.json({ error: "invalid_phone", message: "Enter a valid 10-digit Indian mobile number." }, 400);
+  const sessionId = typeof body?.sessionId === "string" ? body.sessionId : null;
+  if (!(await checkOtpRateLimit(c.env, phone))) {
+    return c.json({ error: "rate_limited", message: "Too many OTP requests. Try again in a few minutes." }, 429);
+  }
+  try {
+    const { devOtp } = await createAndSendOtp(c.env, phone, sessionId);
+    return c.json({ ok: true, expiresInSec: 300, ...(devOtp ? { devOtp } : {}) });
+  } catch (err) {
+    console.error("otp send failed", err);
+    return c.json({ error: "otp_send_failed", message: "Could not send OTP on WhatsApp. Please retry." }, 502);
+  }
+});
+
+// --- OTP verify -> guest JWT (sub = sha256(phone), raw phone never in token) ---
+app.post("/api/otp/verify", async (c) => {
+  const body = await c.req.json().catch(() => null) as { phone?: unknown; code?: unknown; sessionId?: unknown } | null;
+  const phone = normalizeIndianPhone(body?.phone);
+  const code = typeof body?.code === "string" ? body.code.trim() : "";
+  if (!phone || !/^\d{6}$/.test(code)) return c.json({ error: "invalid_request" }, 400);
+  if (!c.env.GUEST_JWT_SECRET) return c.json({ error: "server_misconfigured" }, 503);
+
+  const result = await verifyOtp(c.env, phone, code);
+  if (result !== "ok") {
+    const status = result === "too_many_attempts" ? 429 : 401;
+    return c.json({ error: `otp_${result}` }, status);
+  }
+  const sessionId = typeof body?.sessionId === "string" ? body.sessionId : undefined;
+  const phoneHash = await sha256Hex(phone);
+  if (sessionId) {
+    const session = await getSession(c.env, sessionId);
+    if (session && session.status === "pending") {
+      await putSession(c.env, { ...session, status: "otp_verified", phoneHash }, 3600);
+    }
+  }
+  const token = await signGuestJwt(c.env.GUEST_JWT_SECRET, { sub: phoneHash, sessionId });
+  return c.json({ ok: true, token, expiresInSec: 30 * 60 });
+});
+
+// --- Approve session after pack selection / UPI payment ---
+app.post("/nds/approve", async (c) => {
+  const auth = c.req.header("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!c.env.GUEST_JWT_SECRET || !token) return c.json({ error: "unauthorized" }, 401);
+  const claims = await verifyGuestJwt(c.env.GUEST_JWT_SECRET, token);
+  if (!claims) return c.json({ error: "unauthorized" }, 401);
+
+  const body = await c.req.json().catch(() => null) as
+    { sessionId?: unknown; packId?: unknown; paymentRef?: unknown } | null;
+  const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
+  const pack = typeof body?.packId === "string" ? PACKS[body.packId] : undefined;
+  const paymentRef = typeof body?.paymentRef === "string" ? body.paymentRef : null;
+  if (!sessionId || !pack) return c.json({ error: "invalid_request", packs: Object.keys(PACKS) }, 400);
+  if (claims.sessionId && claims.sessionId !== sessionId) return c.json({ error: "session_mismatch" }, 403);
+  if (pack.amountInr > 0 && !paymentRef) {
+    return c.json({ error: "payment_required", message: "Paid packs require a paymentRef (UPI/Razorpay)." }, 402);
+  }
+
+  const session = await getSession(c.env, sessionId);
+  if (!session) return c.json({ error: "session_not_found" }, 404);
+
+  const startedAt = new Date();
+  const expiresAt = new Date(startedAt.getTime() + pack.timeoutSec * 1000);
+
+  let dbWritten = false;
+  try {
+    dbWritten = await insertGuestSession(c.env, {
+      sessionId, phoneHash: claims.sub, packId: pack.id, paymentRef,
+      gateway: session.gateway, clientMac: session.clientMac ?? null,
+      clientIp: session.clientIp ?? null, rhid: session.rhid, amountInr: pack.amountInr, expiresAt,
+    });
+  } catch (err) {
+    console.error("guest_sessions insert failed", err);
+    return c.json({ error: "db_error" }, 502);
+  }
+
+  await queueApproval(c.env, session.gateway, {
+    rhid: session.rhid, sessionId, timeoutSec: pack.timeoutSec,
+    uploadKbps: pack.uploadKbps, downloadKbps: pack.downloadKbps,
+    uploadQuotaKB: pack.uploadQuotaKB, downloadQuotaKB: pack.downloadQuotaKB,
+    queuedAt: startedAt.toISOString(),
+  });
+  await putSession(c.env, {
+    ...session, status: "approved", phoneHash: claims.sub,
+    packId: pack.id, expiresAt: expiresAt.toISOString(),
+  }, pack.timeoutSec + 3600);
+
+  const logged = await writeComplianceLog(c.env, {
+    sessionId, phoneHash: claims.sub, packId: pack.id, amountInr: pack.amountInr,
+    paymentRef, gateway: session.gateway, gatewayMac: session.gatewayMac,
+    clientMac: session.clientMac, clientIp: session.clientIp,
+    startedAt: startedAt.toISOString(), expiresAt: expiresAt.toISOString(),
+  });
+
+  return c.json({
+    ok: true, packId: pack.id, secondsRemaining: pack.timeoutSec,
+    expiresAt: expiresAt.toISOString(), dbWritten, complianceLogged: logged,
+  });
+});
+
+// --- Workers AI translation (Hindi / Bengali / Marathi / English) ---
+const LANGS = new Set(["hi", "bn", "mr", "en"]);
+app.post("/api/ai/translate", async (c) => {
+  const body = await c.req.json().catch(() => null) as
+    { text?: unknown; targetLang?: unknown; sourceLang?: unknown } | null;
+  const text = typeof body?.text === "string" ? body.text.slice(0, 500) : "";
+  const targetLang = typeof body?.targetLang === "string" ? body.targetLang : "";
+  const sourceLang = typeof body?.sourceLang === "string" && LANGS.has(body.sourceLang) ? body.sourceLang : "en";
+  if (!text || !LANGS.has(targetLang)) {
+    return c.json({ error: "invalid_request", message: "Provide text and targetLang: hi|bn|mr|en" }, 400);
+  }
+  if (sourceLang === targetLang) return c.json({ ok: true, translatedText: text, targetLang });
+  try {
+    const result = await c.env.AI.run("@cf/meta/m2m100-1.2b", {
+      text, source_lang: sourceLang, target_lang: targetLang,
+    }) as { translated_text?: string };
+    if (!result.translated_text) throw new Error("empty translation");
+    return c.json({ ok: true, translatedText: result.translated_text, targetLang });
+  } catch (err) {
+    console.error("translate failed", err);
+    // Fallback: echo the source text so the portal UI never breaks.
+    return c.json({ ok: false, translatedText: text, targetLang, error: "translation_unavailable" });
+  }
+});
+
+// --- Supabase auth proxy (auth.hotspotde.in) ---
+// Some Indian ISPs block *.supabase.co DNS; routing auth through our own
+// domain on Cloudflare avoids that. Path, query, headers and body preserved.
+async function proxySupabase(request: Request, env: Env): Promise<Response> {
+  if (!env.SUPABASE_URL || env.SUPABASE_URL.includes("REPLACE_WITH")) {
+    return Response.json({ error: "supabase_proxy_not_configured" }, { status: 503 });
+  }
+  const incoming = new URL(request.url);
+  const target = new URL(env.SUPABASE_URL);
+  target.pathname = incoming.pathname;
+  target.search = incoming.search;
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  return fetch(target.toString(), {
+    method: request.method,
+    headers,
+    body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+    redirect: "manual",
+  });
+}
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (new URL(request.url).hostname === "auth.hotspotde.in") {
+      return proxySupabase(request, env);
+    }
+    return app.fetch(request, env, ctx);
+  },
+};

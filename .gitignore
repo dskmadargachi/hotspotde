@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.wrangler/
+dist/
+build/
+.env
+.env.*
+!.env.example
+!.env.*.example
+.dev.vars
+auth_info_baileys/
+*.log
+.DS_Store
+coverage/

@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+html { -webkit-text-size-adjust: 100%; }
+body { background:#f7f5ef; color:#14201a; }
+:focus-visible { outline:3px solid #e69a12; outline-offset:2px; }

@@ -1,0 +1,205 @@
+import fs from 'node:fs';
+import makeWASocket, {
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState,
+  type WASocket,
+} from '@whiskeysockets/baileys';
+import type { Logger } from 'pino';
+import qrcode from 'qrcode-terminal';
+import { maskPhone } from './logger';
+
+export type WhatsAppState = 'disconnected' | 'connecting' | 'open' | 'logged_out';
+
+export class WhatsAppNotConnectedError extends Error {
+  constructor() {
+    super('WhatsApp is not connected');
+    this.name = 'WhatsAppNotConnectedError';
+  }
+}
+
+export class NotOnWhatsAppError extends Error {
+  constructor() {
+    super('Phone number is not registered on WhatsApp');
+    this.name = 'NotOnWhatsAppError';
+  }
+}
+
+const MAX_RECONNECT_DELAY_MS = 60_000;
+const BASE_RECONNECT_DELAY_MS = 1_000;
+
+/**
+ * Owns the single Baileys socket for the dedicated Hotspot De number.
+ *
+ * - Persists the session with useMultiFileAuthState(AUTH_DIR), so the QR
+ *   code is scanned once and restarts reconnect silently.
+ * - Prints a QR code in the terminal whenever WhatsApp asks to pair.
+ * - Auto-reconnects with exponential backoff + jitter on disconnect,
+ *   except after an explicit logout (DisconnectReason.loggedOut), which
+ *   needs a human to clear AUTH_DIR and re-pair.
+ */
+export class WhatsAppManager {
+  private sock: WASocket | null = null;
+  private state: WhatsAppState = 'disconnected';
+  private reconnectAttempts = 0;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private stopping = false;
+
+  constructor(
+    private readonly authDir: string,
+    private readonly logger: Logger,
+  ) {}
+
+  get connected(): boolean {
+    return this.state === 'open' && this.sock !== null;
+  }
+
+  get status(): WhatsAppState {
+    return this.state;
+  }
+
+  async start(): Promise<void> {
+    this.stopping = false;
+    await this.connect();
+  }
+
+  async stop(): Promise<void> {
+    this.stopping = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.sock) {
+      try {
+        // end() closes the WebSocket without logging out, so the saved
+        // session in AUTH_DIR stays valid for the next start.
+        this.sock.end(undefined);
+      } catch (err) {
+        this.logger.warn({ err }, 'Error while closing WhatsApp socket');
+      }
+      this.sock = null;
+    }
+    this.state = 'disconnected';
+  }
+
+  private async connect(): Promise<void> {
+    if (this.stopping) return;
+    this.state = 'connecting';
+
+    // useMultiFileAuthState creates files but not necessarily the folder
+    // on every version; make sure it exists with private permissions.
+    fs.mkdirSync(this.authDir, { recursive: true, mode: 0o700 });
+
+    const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
+
+    let version: [number, number, number] | undefined;
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      version = latest.version;
+      this.logger.info({ waVersion: version.join('.') }, 'Using WhatsApp Web version');
+    } catch (err) {
+      this.logger.warn({ err }, 'Could not fetch latest Baileys version; using bundled default');
+    }
+
+    const sock = makeWASocket({
+      ...(version ? { version } : {}),
+      auth: state,
+      // Baileys is chatty and can echo message content; keep it quiet.
+      logger: this.logger.child({ component: 'baileys' }, { level: 'warn' }) as never,
+      printQRInTerminal: false, // we render the QR ourselves below
+      browser: ['Hotspot De OTP', 'Chrome', '1.0.0'],
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+    });
+    this.sock = sock;
+
+    sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('connection.update', (update) => {
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr) {
+        this.logger.info(
+          'WhatsApp pairing QR received — scan it with the dedicated Hotspot De number: ' +
+            'WhatsApp > Settings > Linked devices > Link a device',
+        );
+        qrcode.generate(qr, { small: true });
+      }
+
+      if (connection === 'open') {
+        this.state = 'open';
+        this.reconnectAttempts = 0;
+        this.logger.info('WhatsApp connected and ready to send OTPs');
+      }
+
+      if (connection === 'close') {
+        this.state = 'disconnected';
+        if (this.sock === sock) this.sock = null;
+
+        const statusCode = (
+          lastDisconnect?.error as { output?: { statusCode?: number } } | undefined
+        )?.output?.statusCode;
+
+        if (this.stopping) return;
+
+        if (statusCode === DisconnectReason.loggedOut) {
+          this.state = 'logged_out';
+          this.logger.error(
+            'WhatsApp session was logged out. Stop the service, delete the contents of ' +
+              'AUTH_DIR, restart, and scan the new QR code with the dedicated number.',
+          );
+          return;
+        }
+
+        this.scheduleReconnect(statusCode);
+      }
+    });
+  }
+
+  private scheduleReconnect(statusCode?: number): void {
+    this.reconnectAttempts += 1;
+    const exponential = Math.min(
+      MAX_RECONNECT_DELAY_MS,
+      BASE_RECONNECT_DELAY_MS * 2 ** (this.reconnectAttempts - 1),
+    );
+    const delayMs = exponential + Math.floor(Math.random() * 1_000);
+    this.logger.warn(
+      { statusCode, attempt: this.reconnectAttempts, delayMs },
+      'WhatsApp disconnected; scheduling reconnect',
+    );
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect().catch((err) => {
+        this.logger.error({ err }, 'WhatsApp reconnect attempt failed');
+        if (!this.stopping) this.scheduleReconnect();
+      });
+    }, delayMs);
+    // Don't keep the process alive solely for a pending reconnect.
+    this.reconnectTimer.unref?.();
+  }
+
+  /**
+   * Send a text message to a JID (91XXXXXXXXXX@s.whatsapp.net).
+   * Throws WhatsAppNotConnectedError / NotOnWhatsAppError for the
+   * HTTP layer to map to 503 / 422. Never logs the message body
+   * (it contains the OTP) or the full phone number.
+   */
+  async sendText(jid: string, text: string): Promise<string | null> {
+    if (!this.connected || !this.sock) {
+      throw new WhatsAppNotConnectedError();
+    }
+    const masked = maskPhone(jid.split('@')[0] ?? '');
+
+    const results = await this.sock.onWhatsApp(jid);
+    const exists = results?.[0]?.exists;
+    if (!exists) {
+      this.logger.warn({ phone: masked }, 'Recipient is not on WhatsApp; OTP not sent');
+      throw new NotOnWhatsAppError();
+    }
+
+    const sent = await this.sock.sendMessage(jid, { text });
+    const messageId = sent?.key?.id ?? null;
+    this.logger.info({ phone: masked, messageId }, 'WhatsApp OTP message sent');
+    return messageId;
+  }
+}
