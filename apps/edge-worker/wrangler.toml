@@ -39,7 +39,7 @@ binding = "AI"
 PORTAL_URL = "https://portal.hotspotde.in"
 VENUE_INFO_URL = "https://portal.hotspotde.in"
 # WhatsApp OTP microservice, exposed via Cloudflare Tunnel:
-WA_SERVICE_URL = "https://wa-internal.hotspotde.in"
+WA_SERVICE_URL = "https://picture-elephant-ethernet-representatives.trycloudflare.com"
 # Supabase project URL proxied at auth.hotspotde.in (not a secret):
 SUPABASE_URL = "https://bxjdqopiotugqyxcbtzd.supabase.co"
 # Dev-only escape hatches — MUST stay "false" in production:
