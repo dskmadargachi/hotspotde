@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { Store, Wifi } from "lucide-react";
+import { Store } from "lucide-react";
+import Logo from "@/components/Logo";
 import "./globals.css";
 import RecoveryRedirect from "@/components/RecoveryRedirect";
 import BottomNav from "@/components/BottomNav";
@@ -15,12 +16,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en"><body className="min-h-dvh font-sans antialiased"><RecoveryRedirect />
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4">
         <header className="flex items-center justify-between py-4">
-          <Link href="/" className="flex items-center gap-2.5 font-bold tracking-tight">
-            <span aria-hidden className="grid h-10 w-10 place-items-center rounded-2xl bg-coal text-white"><Wifi size={20} strokeWidth={2.4} /></span>
+          <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
+            <Logo size={40} />
             Hotspot De
           </Link>
-          <Link href="/host" className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-semibold shadow-soft">
-            <Store size={15} aria-hidden /> Host
+          <Link href="/host" className="flex items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white shadow-soft">
+            <Store size={15} aria-hidden /> মালিক লগইন
           </Link>
         </header>
         <main className="flex-1 pb-32">{children}</main>

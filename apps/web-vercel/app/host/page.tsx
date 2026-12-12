@@ -4,6 +4,7 @@ import HostAssistant from "@/components/HostAssistant";
 import { Bell, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
 import { BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import Logo from "@/components/Logo";
 
 type Summary = {
   demo?: boolean; hostName: string; routerOnline: boolean; routerId?: string;
@@ -81,8 +82,8 @@ export default function HostPage() {
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3 outline-none ring-accent/40 focus:ring-2";
   return (
     <div className="space-y-5">
-      <PageHead eyebrow="Owner mode" title="Host Dashboard" right={s?.demo ? <DemoBadge /> : undefined} />
-      {s?.demo && <p className="-mt-2 text-sm text-ink/55">Demo data — sign in for your live dashboard.</p>}
+      <PageHead eyebrow="Owner mode · মালিক মোড" title="হোস্ট ড্যাশবোর্ড" right={s?.demo ? <DemoBadge /> : undefined} />
+      {s?.demo && <p className="-mt-2 text-sm text-ink/55">এটি ডেমো ড্যাশবোর্ড — সব সংখ্যা নমুনা। আসল ড্যাশবোর্ডের জন্য মালিক লগইন করুন।</p>}
       {userEmail && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">
           <span className="truncate">{userEmail}</span>
@@ -95,8 +96,10 @@ export default function HostPage() {
       {!userEmail && (
         <Card>
           <form onSubmit={signIn}>
-            <h2 className="text-lg font-bold tracking-tight">Host sign in</h2>
-            <p className="mt-1 text-sm text-ink/55">{configured ? "Use your Supabase host account." : "Supabase env vars are not set yet — demo data is shown below."}</p>
+            <div className="flex items-center gap-3"><Logo size={44} /><div>
+            <h2 className="text-lg font-extrabold tracking-tight">মালিক লগইন</h2>
+            <p className="text-sm text-ink/55">আপনার দোকানের Wi-Fi, আয় ও অতিথি — এক জায়গায়।</p></div></div>
+            <p className="mt-3 text-sm text-ink/55">{configured ? "আপনার হোস্ট অ্যাকাউন্ট দিয়ে লগইন করুন।" : "Supabase env vars are not set yet — demo data is shown below."}</p>
             {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
             <label htmlFor="email" className="mt-5 block text-sm font-semibold">Email</label>
             <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
@@ -111,16 +114,19 @@ export default function HostPage() {
         <>
           <div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
-              <Eyebrow dark>Earnings this month</Eyebrow>
-              <p className="mt-2 text-[28px] font-bold leading-none tracking-tight">₹{s.earningsMonthInr.toLocaleString("en-IN")}</p>
-              <p className="mt-2 text-xs text-white/55">Today ₹{s.earningsTodayInr.toLocaleString("en-IN")} · your 30% share</p>
+              <Eyebrow dark>এই মাসের আয়</Eyebrow>
+              <p className="mt-2 text-[28px] font-extrabold leading-none tracking-tight">₹{s.earningsMonthInr.toLocaleString("en-IN")}</p>
+              <svg viewBox="0 0 100 26" className="mt-2 h-6 w-full" preserveAspectRatio="none" aria-hidden>
+                <polyline points="0,20 18,15 36,18 54,10 72,13 100,4" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
+              </svg>
+              <p className="mt-1 text-xs text-white/55">আজ ₹{s.earningsTodayInr.toLocaleString("en-IN")} · আপনার 30% ভাগ</p>
               <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold">
                 <span aria-hidden className={`h-2 w-2 rounded-full ${s.routerOnline ? "bg-emerald-400" : "bg-red-400"}`} />
                 Router {s.routerOnline ? "online" : "offline"}
               </p>
             </DarkCard>
             <DarkCard className="!p-4">
-              <Eyebrow dark>Guests now</Eyebrow>
+              <Eyebrow dark>অতিথি এখন</Eyebrow>
               <div className="mt-2 flex items-center gap-3">
                 <p className="text-[28px] font-bold leading-none tracking-tight">{s.guestsNow}</p>
                 <Users size={20} aria-hidden className="text-white/50" />
@@ -194,7 +200,12 @@ export default function HostPage() {
           </Card>
 
           <Card>
-            <h2 className="flex items-center gap-2 font-bold"><UserRound size={18} aria-hidden /> Profile</h2>
+            <div className="-mx-5 -mt-5 mb-4 flex items-center gap-3 rounded-t-3xl bg-coal px-5 py-4 text-white">
+              <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10"><UserRound size={20} /></span>
+              <div><h2 className="font-extrabold tracking-tight">{s.hostName}</h2>
+              <p className="text-xs font-semibold text-emerald-300">KYC: {s.demo ? "Demo" : "Verified"} · UPI পেআউট</p></div>
+            </div>
+            <h2 className="sr-only">Profile</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
               <div className="flex justify-between"><dt className="text-ink/55">Name</dt><dd className="font-semibold">{s.hostName}</dd></div>
               <div className="flex justify-between"><dt className="text-ink/55">Revenue share</dt><dd className="font-semibold">30%</dd></div>
