@@ -12,22 +12,24 @@ workers_dev = true
 # api.hotspotde.in  -> this Worker (all API / NDS / captive routes)
 # auth.hotspotde.in -> this Worker, proxied in src/index.ts to SUPABASE_URL
 #                      (avoids Indian ISP DNS blocks of *.supabase.co)
-routes = [
-  { pattern = "api.hotspotde.in", custom_domain = true },
-  { pattern = "auth.hotspotde.in", custom_domain = true },
-]
+# TODO(domain): uncomment after hotspotde.in is bought and added as a Cloudflare zone.
+# Until then the Worker deploys to https://hotspotde-api.rajesh-b8a.workers.dev
+# routes = [
+#   { pattern = "api.hotspotde.in", custom_domain = true },
+#   { pattern = "auth.hotspotde.in", custom_domain = true },
+# ]
 
 # Session cache + openNDS authmon approval queue
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
-preview_id = "REPLACE_WITH_KV_PREVIEW_ID"
+id = "73fd36407cc54fe89a799c4ec9bd9a1a" # hotspotde-sessions, created 2026-12-13
 
 # PM-WANI compliance logs (retain 1 year; set an R2 lifecycle rule to expire after 365 days)
-[[r2_buckets]]
-binding = "LOGS"
-bucket_name = "hotspotde-logs"
-preview_bucket_name = "hotspotde-logs-preview"
+# TODO(r2): uncomment after enabling R2 (needs card on file) and creating the bucket.
+# Code already no-ops compliance logging when the LOGS binding is absent.
+# [[r2_buckets]]
+# binding = "LOGS"
+# bucket_name = "hotspotde-logs"
 
 # Workers AI (UI translation)
 [ai]
@@ -39,7 +41,7 @@ VENUE_INFO_URL = "https://portal.hotspotde.in"
 # WhatsApp OTP microservice, exposed via Cloudflare Tunnel:
 WA_SERVICE_URL = "https://wa-internal.hotspotde.in"
 # Supabase project URL proxied at auth.hotspotde.in (not a secret):
-SUPABASE_URL = "https://REPLACE_WITH_PROJECT_REF.supabase.co"
+SUPABASE_URL = "https://bxjdqopiotugqyxcbtzd.supabase.co"
 # Dev-only escape hatches — MUST stay "false" in production:
 ALLOW_PLAIN_FAS = "false"
 EXPOSE_OTP_IN_DEV = "false"

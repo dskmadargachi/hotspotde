@@ -11,7 +11,8 @@ them only into each service's own dashboard/CLI.
 - [ ] Vercel account (sign in with GitHub)
 - [ ] Neon account (free)
 - [ ] Supabase account (free)
-- [ ] Resend account (free) + Google AI Studio API key (Gemini)
+- [x] Resend account (free) + API key 'hotspotde' created 2026-12-13 (key dialog left open in browser tab; domain verify pending domain purchase)
+- [x] Google AI Studio API key 'hotspotde' created 2026-12-13 (free tier, Default Gemini Project; verify gemini-2.5-flash availability at deploy test — AI Studio picker only listed variants)
 - [ ] Always-on machine for WhatsApp OTP service (old laptop / mini-PC / free VM)
 - [ ] Dedicated WhatsApp number for OTP sending (not your personal number)
 - [ ] OpenWrt-capable router for the first host site
@@ -22,22 +23,23 @@ them only into each service's own dashboard/CLI.
 - [ ] Confirm no `.env` files were committed (only `.env.example`)
 
 ## Step 2 — Neon database
-- [ ] Create project (region: AWS ap-south-1 / Singapore closest available)
-- [ ] Run `database/neon-schema.sql` in Neon SQL editor
+- [x] Create project hotspotde (AWS Asia Pacific 1 Singapore, Postgres 18, db hotspotde) — done 2026-12-13
+- [x] Run `database/neon-schema.sql` in Neon SQL editor — verified 6 tables + host_earnings_daily view
 - [ ] Save pooled `DATABASE_URL` in password manager
 
 ## Step 3 — Supabase (host auth + realtime)
-- [ ] Create project, run `database/supabase-schema.sql`
-- [ ] Save project URL, anon key, service-role key
-- [ ] Auth → URL config: site URL `https://portal.hotspotde.in`, redirect `https://portal.hotspotde.in/**`
+- [x] Create project hotspotde (Singapore ap-southeast-1, ref bxjdqopiotugqyxcbtzd), run `database/supabase-schema.sql` — done 2026-12-13
+- [x] Project URL https://bxjdqopiotugqyxcbtzd.supabase.co (keys stay in Supabase dashboard)
+- [x] Auth → URL config: site URL `https://portal.hotspotde.in`, redirect `https://portal.hotspotde.in/**`
 
 ## Step 4 — Cloudflare Worker (api + auth proxy)
-- [ ] `wrangler kv namespace create SESSIONS` → paste ID into `apps/edge-worker/wrangler.toml`
-- [ ] `wrangler r2 bucket create hotspotde-logs` (+ lifecycle: keep logs ≥ 1 year)
+- [x] KV namespace `hotspotde-sessions` created, ID in wrangler.toml — done 2026-12-13 (workers.dev: rajesh-b8a.workers.dev)
+- [ ] R2 bucket `hotspotde-logs` — BLOCKED: Cloudflare requires a payment card on file to enable R2 (free tier, $0 due). User to add card, then create bucket + 1-year lifecycle
 - [ ] Generate secrets locally: `openssl rand -hex 32` (each: FAS_KEY as 32-byte hex,
       WA_API_SECRET, GUEST_JWT_SECRET, OTP_PEPPER)
 - [ ] `wrangler secret put` for DATABASE_URL, FAS_KEY, WA_API_SECRET, GUEST_JWT_SECRET, OTP_PEPPER
-- [ ] Set `SUPABASE_URL` var in wrangler.toml, deploy: `npm run deploy --workspace=apps/edge-worker`
+- [x] Set `SUPABASE_URL` var in wrangler.toml
+- [ ] Deploy Worker (workers.dev staging until domain bought; routes commented in wrangler.toml)
 - [ ] Verify: `https://api.hotspotde.in/health` and `https://api.hotspotde.in/captive-api` respond
 
 ## Step 5 — WhatsApp OTP service

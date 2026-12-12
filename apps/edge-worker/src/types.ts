@@ -1,7 +1,7 @@
 export interface Env {
   // Bindings
   SESSIONS: KVNamespace;
-  LOGS: R2Bucket;
+  LOGS?: R2Bucket; // absent until R2 is enabled
   AI: Ai;
   // Vars (wrangler.toml [vars])
   PORTAL_URL?: string;
