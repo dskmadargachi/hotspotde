@@ -44,6 +44,7 @@ export class WhatsAppManager {
   private reconnectAttempts = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private stopping = false;
+  private pairingRequested = false;
 
   constructor(
     private readonly authDir: string,
@@ -113,31 +114,28 @@ export class WhatsAppManager {
     });
     this.sock = sock;
 
-    // Pairing-code alternative to QR (QR rotates fast on a phone terminal):
-    // set WA_PHONE=91XXXXXXXXXX and enter the printed 8-character code in
-    // WhatsApp > Linked devices > Link with phone number instead.
-    const pairPhone = (process.env.WA_PHONE ?? '').replace(/\D/g, '');
-    if (pairPhone && !state.creds.registered) {
-      setTimeout(() => {
-        sock
-          .requestPairingCode(pairPhone)
-          .then((code) => {
-            const pretty = code.match(/.{1,4}/g)?.join('-') ?? code;
-            this.logger.info(
-              `WhatsApp pairing code: ${pretty} — enter it in WhatsApp > Settings > ` +
-                'Linked devices > Link with phone number instead',
-            );
-          })
-          .catch((err) => this.logger.warn({ err }, 'Could not request pairing code; use QR'));
-      }, 3_000);
-    }
-
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', (update) => {
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
+        // Pairing-code alternative to QR (QR rotates fast on a phone terminal):
+        // set WA_PHONE=91XXXXXXXXXX; code is requested once, on first QR.
+        const pairPhone = (process.env.WA_PHONE ?? '').replace(/\D/g, '');
+        if (pairPhone && !state.creds.registered && !this.pairingRequested) {
+          this.pairingRequested = true;
+          sock
+            .requestPairingCode(pairPhone)
+            .then((code) => {
+              const pretty = code.match(/.{1,4}/g)?.join('-') ?? code;
+              this.logger.info(
+                `WhatsApp pairing code: ${pretty} — enter it NOW in WhatsApp > Settings > ` +
+                  'Linked devices > Link with phone number instead',
+              );
+            })
+            .catch((err) => this.logger.warn({ err }, 'Could not request pairing code; use QR'));
+        }
         this.logger.info(
           'WhatsApp pairing QR received — scan it with the dedicated Hotspot De number: ' +
             'WhatsApp > Settings > Linked devices > Link a device',
