@@ -7,7 +7,9 @@ cd "$(dirname "$0")/../apps/wa-baileys-otp"
 if [ ! -f .env ]; then
   echo "Ekta lomba secret baniye likho (eta Cloudflare Worker-e WA_API_SECRET hisebe bosate hobe):"
   read -r -p "API_SECRET: " SECRET
-  printf 'PORT=3002\nAPI_SECRET=%s\n' "$SECRET" > .env
+  echo "WhatsApp number-ta likho country code soho (jemon 919876543210), pairing code diye link hobe:"
+  read -r -p "WA_PHONE: " PHONE
+  printf 'PORT=3002\nAPI_SECRET=%s\nWA_PHONE=%s\n' "$SECRET" "$PHONE" > .env
   echo ".env banano holo. Secret-ta mone rekho / likhe rakho."
 fi
 
