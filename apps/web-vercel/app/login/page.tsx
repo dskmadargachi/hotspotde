@@ -57,8 +57,9 @@ function LoginInner() {
       else {
         const res = await fetch(`${API}/api/otp/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code, sessionId }) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.guestToken) throw new Error(data.error || t.errorGeneric);
-        setGuestToken(data.guestToken);
+        const token = data.guestToken ?? data.token;
+        if (!res.ok || !token) throw new Error(data.error || t.errorGeneric);
+        setGuestToken(token);
       }
       setStep("pack");
     } catch (err) { setError(err instanceof Error ? err.message : t.errorGeneric); }
