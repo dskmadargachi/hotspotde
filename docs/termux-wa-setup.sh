@@ -11,7 +11,7 @@ if [ ! -f .env ]; then
   echo ".env banano holo. Secret-ta mone rekho / likhe rakho."
 fi
 
-npm install
+npm install --allow-git=all
 npm run build
 echo ""
 echo "Service shuru hocche. Terminal-e QR code asbe — spare phone-er WhatsApp diye"
