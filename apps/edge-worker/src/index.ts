@@ -26,7 +26,7 @@ app.use("*", async (c, next) => {
 
 // --- CORS: portal origin only (localhost allowed only in plain-FAS dev mode) ---
 app.use("*", async (c, next) => {
-  const allowed = [new URL(portalUrl(c.env)).origin];
+  const allowed = [new URL(portalUrl(c.env)).origin, "https://hotspotde.vercel.app"];
   if (c.env.ALLOW_PLAIN_FAS === "true") allowed.push("http://localhost:3000");
   return cors({
     origin: (origin) => (allowed.includes(origin) ? origin : null),
