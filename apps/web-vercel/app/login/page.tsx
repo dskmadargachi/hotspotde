@@ -6,7 +6,6 @@ import { friendlyCaught, friendlyError } from "@/lib/errors";
 import { PACKS, type PackId } from "@/lib/packs";
 import { CheckCircle2, Store } from "lucide-react";
 import { Card, DemoBadge, Eyebrow, PillButton } from "@/components/ui";
-import Logo from "@/components/Logo";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.hotspotde.in").replace(/\/$/, "");
 const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
@@ -99,8 +98,7 @@ function LoginInner() {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3 pt-2">
         <div>
-          <Logo size={48} />
-          <div className="mt-3"><Eyebrow>{t.tagline}</Eyebrow></div>
+          <Eyebrow>{t.tagline}</Eyebrow>
           <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{t.welcome}</h1>
         </div>
       </div>

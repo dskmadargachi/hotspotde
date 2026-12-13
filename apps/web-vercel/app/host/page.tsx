@@ -4,7 +4,6 @@ import HostAssistant from "@/components/HostAssistant";
 import { Bell, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
 import { BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import Logo from "@/components/Logo";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
 
@@ -158,9 +157,8 @@ export default function HostPage() {
       {!userEmail && (
         <Card>
           <form onSubmit={signIn}>
-            <div className="flex items-center gap-3"><Logo size={44} /><div>
             <h2 className="text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
-            <p className="text-sm text-ink/55">{t.ownerLoginSub}</p></div></div>
+            <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
             <p className="mt-3 text-sm text-ink/55">{configured ? t.loginWithHostAccount : t.supabaseNotSet}</p>
             {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
             <label htmlFor="email" className="mt-5 block text-sm font-semibold">{t.email}</label>

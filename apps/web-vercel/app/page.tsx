@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { BadgeIndianRupee, MessageCircle, ShieldCheck, Store, TrendingUp, Users, Wallet, Wifi } from "lucide-react";
 import { Card, DarkCard, Eyebrow, PillLink } from "@/components/ui";
-import Logo from "@/components/Logo";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
 
@@ -42,8 +41,7 @@ export default function Home() {
       <section className="relative overflow-hidden rounded-[2rem] bg-white p-5 shadow-card">
         <SignalArcs className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 text-leaf-100" />
         <div className="relative">
-          <div className="flex items-center gap-3">
-            <Logo size={46} />
+          <div>
             <div className="min-w-0">
               <Eyebrow>{t.tagline}</Eyebrow>
               <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-leaf-700">

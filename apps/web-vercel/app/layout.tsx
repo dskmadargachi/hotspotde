@@ -10,13 +10,13 @@ export const metadata: Metadata = {
   description: "Affordable community Wi-Fi by your neighbours. ₹5/hour, ₹10/day. Login with WhatsApp OTP.",
   metadataBase: new URL("https://portal.hotspotde.in"),
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#171a21" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#171a21", viewportFit: "cover" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en"><body className="min-h-dvh font-sans antialiased"><LanguageProvider><RecoveryRedirect />
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4">
         <Header />
-        <main className="flex-1 pb-32">{children}</main>
+        <main className="flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))]">{children}</main>
         <Footer />
       </div>
       <BottomNav />

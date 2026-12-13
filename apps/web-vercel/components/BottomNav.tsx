@@ -18,7 +18,7 @@ export default function BottomNav() {
   const { t } = useLang();
   return (
     <nav aria-label={t.navHome} className="fixed inset-x-0 bottom-0 z-40">
-      <div className="mx-auto w-full max-w-md px-4 pb-4">
+      <div className="mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between rounded-full bg-white/95 p-1.5 shadow-card ring-1 ring-black/5 backdrop-blur">
           {ITEMS.map(({ href, labelKey, Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
