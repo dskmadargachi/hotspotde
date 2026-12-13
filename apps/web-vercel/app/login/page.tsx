@@ -34,6 +34,11 @@ function LoginInner() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+  // Proactive help: tell the floating chatbot when the user gets stuck,
+  // so it can explain why and what to do (once per error, dismissible).
+  useEffect(() => {
+    if (error) window.dispatchEvent(new CustomEvent("hd-stuck", { detail: error }));
+  }, [error]);
   useEffect(() => {
     const id = setInterval(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);

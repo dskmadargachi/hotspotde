@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import HostAssistant from "@/components/HostAssistant";
 import { Bell, Download, Eye, EyeOff, LogOut, MapPin, Printer, QrCode, Store, UserRound, Users, Wallet } from "lucide-react";
 import { Banner, BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { CountUp, Reveal, Skeleton } from "@/components/motion";
@@ -379,8 +378,6 @@ export default function HostPage() {
               <div className="flex justify-between"><dt className="text-ink/55">{t.sharingHours}</dt><dd className="font-semibold">{s.settings.openTime} – {s.settings.closeTime}</dd></div>
             </dl>
           </Card>
-
-          <HostAssistant context={`Host: ${s.hostName}. Router ${s.routerOnline ? "online" : "offline"}. Guests now: ${s.guestsNow}. Earnings today ₹${s.earningsTodayInr}, this month ₹${s.earningsMonthInr} (${s.revenueSharePct ?? 50}% share). Sharing ${s.settings.sharingOn ? "on" : "off"}, speed limit ${s.settings.speedLimitMbps} Mbps, hours ${s.settings.openTime}-${s.settings.closeTime}.`} />
         </>
       )}
     </div>

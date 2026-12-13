@@ -7,6 +7,7 @@ import Header, { Footer } from "@/components/Header";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { RoleProvider } from "@/components/RoleProvider";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
+import ChatWidget from "@/components/ChatWidget";
 export const metadata: Metadata = {
   title: "Hotspot De — Community Wi-Fi",
   description: "Affordable community Wi-Fi by your neighbours. ₹5/hour, ₹10/day. Login with WhatsApp OTP.",
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))]">{children}</main>
         <Footer />
       </div>
-      <BottomNav />
+      <BottomNav /><ChatWidget />
     </RoleProvider></LanguageProvider></body></html>
   );
 }
