@@ -51,7 +51,7 @@ const STR = {
 } as const;
 
 export default function ChatWidget() {
-  const { role, guestSession, hostSession } = useRole();
+  const { role, guestSession, hostSession, adminMode } = useRole();
   const { lang } = useLang();
   const pathname = usePathname();
   const s = STR[lang] ?? STR.en;
@@ -140,6 +140,7 @@ export default function ChatWidget() {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (kind === "host" || kind === "admin") {
         if (hostSession) headers["x-host-token"] = hostSession.token;
+        if (kind === "admin" && adminMode) headers["x-admin-token"] = adminMode.token;
         const supabase = getSupabase();
         const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
         if (token) headers.Authorization = `Bearer ${token}`;

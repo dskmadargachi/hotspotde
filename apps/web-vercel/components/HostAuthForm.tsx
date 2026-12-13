@@ -202,8 +202,11 @@ export default function HostAuthForm({ mode, onDone }: {
             </>
           )}
           <PillButton loading={busy} className="mt-5">
-            {tab === "mobile" ? t.sendOtpWhatsapp : t.sendOtpEmail}
+            {mode === "signup" ? t.signUp : tab === "mobile" ? t.sendOtpWhatsapp : t.sendOtpEmail}
           </PillButton>
+          {mode === "signup" && (
+            <p className="mt-2.5 text-center text-xs text-ink/50">{t.signupOtpNote}</p>
+          )}
         </form>
       )}
 

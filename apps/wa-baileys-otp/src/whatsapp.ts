@@ -45,6 +45,8 @@ export class WhatsAppManager {
   private state: WhatsAppState = 'disconnected';
   private reconnectAttempts = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private watchdogTimer: NodeJS.Timeout | null = null;
+  private heartbeatTimer: NodeJS.Timeout | null = null;
   private stopping = false;
   private pairingRequested = false;
 
@@ -68,10 +70,10 @@ export class WhatsAppManager {
 
   async stop(): Promise<void> {
     this.stopping = true;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
+    for (const t of [this.reconnectTimer, this.watchdogTimer, this.heartbeatTimer]) {
+      if (t) clearTimeout(t);
     }
+    this.reconnectTimer = this.watchdogTimer = this.heartbeatTimer = null;
     if (this.sock) {
       try {
         // end() closes the WebSocket without logging out, so the saved
@@ -112,6 +114,11 @@ export class WhatsAppManager {
       printQRInTerminal: false, // we render the QR ourselves below
       browser: ['Hotspot De OTP', 'Chrome', '1.0.0'],
       markOnlineOnConnect: false,
+      // Keep the WebSocket warm on flaky mobile networks / Termux doze:
+      keepAliveIntervalMs: 10_000,
+      connectTimeoutMs: 30_000,
+      retryRequestDelayMs: 500,
+      maxMsgRetryCount: 3,
       syncFullHistory: false,
       // OTP sender only: ignore status/broadcast/newsletter traffic, whose
       // decrypt/retry handling is a common source of Boom 'bad-request'
@@ -123,6 +130,17 @@ export class WhatsAppManager {
       getMessage: async () => undefined,
     });
     this.sock = sock;
+    // Watchdog: if we sit in 'connecting' too long (half-open socket after
+    // network switch/doze), tear down and reconnect instead of wedging.
+    if (this.watchdogTimer) clearTimeout(this.watchdogTimer);
+    this.watchdogTimer = setTimeout(() => {
+      if (!this.stopping && this.state === 'connecting' && this.sock === sock) {
+        this.logger.warn('WhatsApp stuck connecting for 90s; forcing reconnect');
+        try { sock.end(undefined); } catch { /* ignore */ }
+        if (this.sock === sock) this.sock = null;
+        this.scheduleReconnect();
+      }
+    }, 90_000);
 
     sock.ev.on('creds.update', () => {
       Promise.resolve(saveCreds()).catch((err) =>
@@ -178,11 +196,22 @@ export class WhatsAppManager {
       if (connection === 'open') {
         this.state = 'open';
         this.reconnectAttempts = 0;
+        if (this.watchdogTimer) { clearTimeout(this.watchdogTimer); this.watchdogTimer = null; }
         this.logger.info('WhatsApp connected and ready to send OTPs');
+        // Heartbeat: a light presence ping every 30s keeps NAT/doze from
+        // silently killing the socket; failures surface via close event.
+        if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = setInterval(() => {
+          if (this.state === 'open' && this.sock === sock) {
+            sock.sendPresenceUpdate('available').catch((err) =>
+              this.logger.warn({ err }, 'WhatsApp heartbeat failed'));
+          }
+        }, 30_000);
       }
 
       if (connection === 'close') {
         this.state = 'disconnected';
+        if (this.heartbeatTimer) { clearInterval(this.heartbeatTimer); this.heartbeatTimer = null; }
         if (this.sock === sock) this.sock = null;
 
         const statusCode = (
@@ -200,6 +229,14 @@ export class WhatsAppManager {
           return;
         }
 
+        // restartRequired (515) / connectionReplaced etc: reconnect now.
+        // Transient drops (408/428/500...): exponential backoff.
+        const reason = statusCode !== undefined
+          ? (DisconnectReason[statusCode] ?? String(statusCode)) : 'unknown';
+        this.logger.warn({ statusCode, reason }, 'WhatsApp connection closed');
+        if (statusCode === DisconnectReason.restartRequired) {
+          this.reconnectAttempts = 0;
+        }
         this.scheduleReconnect(statusCode);
       }
     }
@@ -223,8 +260,7 @@ export class WhatsAppManager {
         if (!this.stopping) this.scheduleReconnect();
       });
     }, delayMs);
-    // Don't keep the process alive solely for a pending reconnect.
-    this.reconnectTimer.unref?.();
+    // Deliberately ref'd: a pending reconnect must not be dropped.
   }
 
   /**

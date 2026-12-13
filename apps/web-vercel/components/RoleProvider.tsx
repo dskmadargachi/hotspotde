@@ -2,9 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
 import {
-  GUEST_PHONE_KEY, GUEST_SESSION_KEY, HOST_SESSION_KEY,
-  isGuestSessionValid, isHostSessionValid, roleForEmail,
-  type GuestSession, type HostSession, type Role,
+  ADMIN_MODE_KEY, GUEST_PHONE_KEY, GUEST_SESSION_KEY, HOST_SESSION_KEY,
+  isAdminEmail, isAdminModeValid, isGuestSessionValid, isHostSessionValid,
+  type AdminMode, type GuestSession, type HostSession, type Role,
 } from "@/lib/roles";
 
 type RoleContextValue = {
@@ -18,6 +18,10 @@ type RoleContextValue = {
   guestSession: GuestSession | null;
   /** Mobile-OTP host login (email hosts use the Supabase session). */
   hostSession: HostSession | null;
+  /** Deliberate admin mode (password re-entry at /admin). Null in host
+   *  mode — host sign-in alone is never admin, even for the owner. */
+  adminMode: AdminMode | null;
+  setAdminMode: (mode: AdminMode | null) => void;
   setHostSession: (session: HostSession | null) => void;
   setGuestSession: (session: GuestSession | null) => void;
   setGuestPhone: (phone: string | null) => void;
@@ -25,7 +29,7 @@ type RoleContextValue = {
 
 const RoleContext = createContext<RoleContextValue>({
   role: null, email: null, guestPhone: null, guestSession: null,
-  hostSession: null, setHostSession: () => {},
+  hostSession: null, adminMode: null, setAdminMode: () => {}, setHostSession: () => {},
   setGuestSession: () => {}, setGuestPhone: () => {},
 });
 
@@ -55,11 +59,23 @@ function loadGuestSession(): GuestSession | null {
   } catch { return null; }
 }
 
+function loadAdminMode(): AdminMode | null {
+  try {
+    const raw = window.sessionStorage.getItem(ADMIN_MODE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AdminMode;
+    if (isAdminModeValid(parsed)) return parsed;
+    window.sessionStorage.removeItem(ADMIN_MODE_KEY);
+    return null;
+  } catch { return null; }
+}
+
 export function RoleProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [guestSession, setGuestSessionState] = useState<GuestSession | null>(null);
   const [hostSession, setHostSessionState] = useState<HostSession | null>(null);
+  const [adminMode, setAdminModeState] = useState<AdminMode | null>(null);
   const [supabaseEmail, setSupabaseEmail] = useState<string | null>(null);
   const [authResolved, setAuthResolved] = useState(false);
   // Phone stored by older builds (no token): shown as the account number
@@ -70,6 +86,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     const session = loadGuestSession();
     setGuestSessionState(session);
     setHostSessionState(loadHostSession());
+    setAdminModeState(loadAdminMode());
     if (!session) {
       try { setLegacyPhone(window.localStorage.getItem(GUEST_PHONE_KEY)); } catch { /* private mode */ }
     }
@@ -84,13 +101,29 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  // Single role: Supabase admin/host wins, then mobile-OTP host, else guest.
+  // Single role. Email sign-in is HOST only — even the owner's email.
+  // Admin exists only inside deliberate admin mode (password re-entry
+  // at /admin, server token, matching signed-in email).
   useEffect(() => {
     if (!authResolved) { setRole(null); return; }
-    if (supabaseEmail) { setEmail(supabaseEmail); setRole(roleForEmail(supabaseEmail)); }
+    if (supabaseEmail) {
+      setEmail(supabaseEmail);
+      const inAdmin = !!adminMode && isAdminModeValid(adminMode)
+        && adminMode.email.toLowerCase() === supabaseEmail.toLowerCase()
+        && isAdminEmail(supabaseEmail);
+      setRole(inAdmin ? "admin" : "host");
+    }
     else if (hostSession) { setEmail(null); setRole("host"); }
     else { setEmail(null); setRole("guest"); }
-  }, [authResolved, supabaseEmail, hostSession]);
+  }, [authResolved, supabaseEmail, hostSession, adminMode]);
+
+  const setAdminMode = useCallback((mode: AdminMode | null) => {
+    setAdminModeState(mode);
+    try {
+      if (mode) window.sessionStorage.setItem(ADMIN_MODE_KEY, JSON.stringify(mode));
+      else window.sessionStorage.removeItem(ADMIN_MODE_KEY);
+    } catch { /* best-effort */ }
+  }, []);
 
   const setHostSession = useCallback((session: HostSession | null) => {
     setHostSessionState(session);
@@ -124,9 +157,9 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     () => ({
       role, email,
       guestPhone: guestSession?.phone ?? legacyPhone,
-      guestSession, hostSession, setHostSession, setGuestSession, setGuestPhone,
+      guestSession, hostSession, adminMode, setAdminMode, setHostSession, setGuestSession, setGuestPhone,
     }),
-    [role, email, guestSession, hostSession, legacyPhone, setHostSession, setGuestSession, setGuestPhone],
+    [role, email, guestSession, hostSession, adminMode, legacyPhone, setAdminMode, setHostSession, setGuestSession, setGuestPhone],
   );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

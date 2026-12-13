@@ -14,7 +14,7 @@ export const DEFAULT_DNS: DnsConfig = {
   malware: true, adult: true, gambling: true, social: false, customBlock: [], allow: [],
 };
 export const DEFAULT_SETTINGS: GlobalSettings = {
-  defaultSharePct: 50, defaultSpeedMbps: 30, trialMinutes: 10,
+  defaultSharePct: 50, defaultSpeedMbps: 30, trialMinutes: 5,
   maintenance: false, announcement: "",
 };
 

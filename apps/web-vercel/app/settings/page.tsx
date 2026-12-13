@@ -13,7 +13,7 @@ import { Reveal, Skeleton, Spinner } from "@/components/motion";
  *  account and their own area; guests see the guest account. No mixing. */
 export default function SettingsPage() {
   const { t } = useLang();
-  const { role, email, guestPhone, setGuestPhone, setHostSession } = useRole();
+  const { role, email, guestPhone, setGuestPhone, setHostSession, setAdminMode } = useRole();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   async function logOut() {
@@ -21,6 +21,7 @@ export default function SettingsPage() {
     try { await getSupabase()?.auth.signOut(); } catch { /* still leave */ }
     setGuestPhone(null);
     setHostSession(null);
+    setAdminMode(null);
     router.push("/");
   }
   const isStaff = role === "host" || role === "admin";
@@ -67,6 +68,11 @@ export default function SettingsPage() {
               <PillLink href="/terms" light>{t.termsTitle}</PillLink>
             </div>
           </Card></Reveal>
+
+          {role === "admin" && <button type="button" onClick={() => { setAdminMode(null); router.push("/host"); }}
+            className="hd-tap flex w-full items-center justify-center gap-2 rounded-full bg-coal py-3.5 text-sm font-semibold text-white">
+            <ShieldCheck size={16} aria-hidden /> {t.exitAdminMode}
+          </button>}
 
           {(isStaff || guestPhone) && <button type="button" onClick={logOut} disabled={signingOut} aria-busy={signingOut}
             className="group hd-tap flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-sm font-semibold text-red-600 shadow-soft disabled:opacity-50">

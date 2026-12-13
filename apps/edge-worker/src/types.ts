@@ -51,7 +51,7 @@ export interface Pack {
   id: string;
   label: string;
   amountInr: number;
-  /** Validity window in seconds (trial: strictly 10 minutes). */
+  /** Validity window in seconds (trial: strictly 5 minutes). */
   timeoutSec: number;
   /** Data quota in bytes; null = no data cap within the validity window. */
   dataBytes: number | null;
@@ -62,12 +62,12 @@ export interface Pack {
 }
 
 // Data-based packs (not time-based), 30 Mbps on every pack. Validity:
-// 1-3 GB within 24 hours, 10 GB within 7 days, trial strictly 10 minutes.
+// 1-3 GB within 24 hours, 10 GB within 7 days, trial strictly 5 minutes.
 const GB = 1024 * 1024 * 1024;
 const SPEED_KBPS = 30 * 1024; // 30 Mbps
 export const PACKS: Record<string, Pack> = {
   trial10: {
-    id: "trial10", label: "Free trial · 10 min", amountInr: 0, timeoutSec: 10 * 60, dataBytes: null,
+    id: "trial10", label: "Free trial · 5 min", amountInr: 0, timeoutSec: 5 * 60, dataBytes: null,
     uploadKbps: SPEED_KBPS, downloadKbps: SPEED_KBPS, uploadQuotaKB: 0, downloadQuotaKB: 0,
   },
   gb1: {

@@ -1,7 +1,8 @@
 /** Single-role model: a visitor is exactly one of guest, host, or admin.
- *  Admin = signed-in Supabase user on the admin allowlist (mirrors the
- *  server-side list in app/api/admin/route.ts; the API still enforces it).
- *  Host = any other signed-in Supabase user. Guest = everyone else. */
+ *  Signing in (even with an admin-allowlisted email) makes you a HOST only.
+ *  Admin is a separate mode entered deliberately at /admin with password
+ *  re-entry; the server issues a short-lived admin-mode token and admin
+ *  APIs require it. Host UI never shows admin links. */
 export type Role = "guest" | "host" | "admin";
 
 const DEFAULT_ADMIN_EMAILS = "osm.rajesh@gmail.com,dskmadargachi@gmail.com";
@@ -14,8 +15,16 @@ export function isAdminEmail(email: string | null | undefined): boolean {
 }
 
 export function roleForEmail(email: string | null | undefined): Role {
-  if (!email) return "guest";
-  return isAdminEmail(email) ? "admin" : "host";
+  // Email sign-in is ALWAYS host. Admin needs explicit admin mode.
+  return email ? "host" : "guest";
+}
+
+export const ADMIN_MODE_KEY = "hotspotde-admin-mode";
+/** Admin-mode session (sessionStorage: ends when the tab closes).
+ *  token = server-issued admin-mode token sent as x-admin-token. */
+export type AdminMode = { email: string; token: string; expiresAt: number };
+export function isAdminModeValid(m: AdminMode | null | undefined): m is AdminMode {
+  return !!m && !!m.email && !!m.token && m.expiresAt > Date.now();
 }
 
 export const GUEST_PHONE_KEY = "hotspotde-guest-phone";

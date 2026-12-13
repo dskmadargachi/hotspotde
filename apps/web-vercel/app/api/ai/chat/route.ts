@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getSql, jsonError, resolveHost, verifySupabaseUser } from "@/lib/server";
 import { isAdminEmail } from "@/lib/roles";
+import { verifyAdminMode } from "@/lib/admin-mode";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 
 /** Floating chatbot API — strict data permissions:
@@ -25,9 +26,9 @@ function rateLimited(key: string): boolean {
   return arr.length > 20;
 }
 
-const FAQ = `PACKS (all 30 Mbps, 1 device): Free trial 10 minutes ₹0; 1 GB ₹5; 2 GB ₹10; 3 GB ₹15; 10 GB ₹45 (10% off). 1-3 GB valid 24 hours, 10 GB valid 7 days. Pack ends when data or validity finishes, whichever first.
+const FAQ = `PACKS (all 30 Mbps, 1 device): Free trial 5 minutes ₹0; 1 GB ₹5; 2 GB ₹10; 3 GB ₹15; 10 GB ₹45 (10% off). 1-3 GB valid 24 hours, 10 GB valid 7 days. Pack ends when data or validity finishes, whichever first.
 HOW TO BUY: 1) Join the "Hotspot De" Wi-Fi near you. 2) Enter mobile number. 3) Enter the WhatsApp OTP. 4) Tap a pack tile. 5) Pay with any UPI app (GPay/PhonePe/Paytm). Internet starts right after payment. No app download, no password.
-OTP NOT COMING: OTP comes on WhatsApp to the same number; check WhatsApp is active on that number and mobile data/Wi-Fi is on; wait 60 seconds before resend (limit 1 OTP per minute per number); check the number typed is correct.
+OTP NOT COMING: OTP comes on WhatsApp to the same number; check WhatsApp is active on that number and mobile data/Wi-Fi is on; wait 60 seconds before resend (up to 3 OTPs per minute per number); check the number typed is correct.
 PAYMENT FAILED: If money was deducted but pack did not start, wait 5 minutes and check My Wi-Fi page; UPI failures usually auto-refund in 3-5 working days by the bank. Do not pay twice for the same pack. If still stuck, note the UPI transaction time and contact support.
 NO PACK YET / NOT ON WI-FI: Buying works fully only when connected to a Hotspot De Wi-Fi (router creates the session). From home you can see packs and prices; to start internet, go near a shop/home sharing Hotspot De and join its Wi-Fi first.
 HOSTS: Host keeps 50% of every pack sold. Earnings show on the host dashboard; payout is requested from the dashboard to the host's UPI. Host controls sharing on/off, hours, speed (up to 30 Mbps) and max guests. Shop QR poster is on the dashboard.
@@ -85,7 +86,9 @@ export async function POST(req: Request) {
   let role = "visitor"; let context = ""; let identity = `ip:${ip}`;
   const user = await verifySupabaseUser(req);
   if (user) {
-    role = isAdminEmail(user.email) ? "admin" : "host";
+    // Host sign-in is host, even for the admin email; admin only in
+    // deliberate admin mode (valid x-admin-token).
+    role = user.email && isAdminEmail(user.email) && verifyAdminMode(req, user.email) ? "admin" : "host";
     identity = `host:${user.id}`;
     if (role === "host") context = await hostContext(user);
   } else if (req.headers.get("x-host-token")) {

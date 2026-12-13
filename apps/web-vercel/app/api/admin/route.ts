@@ -2,14 +2,7 @@ import { getSql, verifySupabaseUser, jsonError } from "@/lib/server";
 import { audit, ensurePlatformSchema, readPlatformConfig } from "@/lib/platform";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 
-// Admin allowlist: ADMIN_EMAILS env (comma-separated) overrides the default.
-const DEFAULT_ADMIN_EMAILS = "osm.rajesh@gmail.com,dskmadargachi@gmail.com";
-function adminEmails(): Set<string> {
-  return new Set(
-    (process.env.ADMIN_EMAILS || DEFAULT_ADMIN_EMAILS)
-      .split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
-  );
-}
+import { adminEmails, verifyAdminMode } from "@/lib/admin-mode";
 
 type Sql = NonNullable<ReturnType<typeof getSql>>;
 
@@ -21,6 +14,9 @@ async function requireAdmin(req: Request): Promise<{ sql: Sql; email: string } |
   if (!user) return jsonError("Unauthorized", 401, "unauthorized");
   const email = (user.email ?? "").toLowerCase();
   if (!email || !adminEmails().has(email)) return jsonError("Admin access only", 403, "forbidden");
+  // Host sign-in is NOT admin: a deliberate admin-mode token (password
+  // re-entry at /admin) is also required, even for the owner's email.
+  if (!verifyAdminMode(req, email)) return jsonError("Admin mode required", 401, "admin_mode_required");
   return { sql, email };
 }
 

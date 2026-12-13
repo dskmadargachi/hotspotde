@@ -154,7 +154,7 @@ app.post("/api/otp/request", async (c) => {
   if (!phone) return c.json({ error: "invalid_phone", message: "Enter a valid 10-digit Indian mobile number." }, 400);
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : null;
   if (await isOtpRateLimited(c.env, phone)) {
-    return c.json({ error: "rate_limited", message: "One OTP per minute. Please wait 1 minute and try again." }, 429);
+    return c.json({ error: "rate_limited", message: "Too many OTPs. Please wait 1 minute and try again." }, 429);
   }
   try {
     const { devOtp } = await createAndSendOtp(c.env, phone, sessionId);

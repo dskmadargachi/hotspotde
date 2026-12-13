@@ -14,7 +14,8 @@ type Item = { href: string; labelKey: keyof Dict; Icon: typeof Home };
  *  guest: Home / My Wi-Fi / Packs / Usage / Settings
  *  host:  Dashboard / Earnings / Alerts / Settings (earnings & alerts are
  *         sections of the host dashboard)
- *  admin: Admin panel / Dashboard / Settings (no Home) */
+ *  admin: Admin panel / Settings only — admin mode is separate from
+ *         the host dashboard; exit admin mode to return to host. */
 const ITEMS: Record<Role, Item[]> = {
   guest: [
     { href: "/", labelKey: "navHome", Icon: Home },
@@ -31,7 +32,6 @@ const ITEMS: Record<Role, Item[]> = {
   ],
   admin: [
     { href: "/admin", labelKey: "adminPanel", Icon: ShieldCheck },
-    { href: "/host", labelKey: "ownerDashboard", Icon: LayoutDashboard },
     { href: "/settings", labelKey: "navSettings", Icon: Settings },
   ],
 };

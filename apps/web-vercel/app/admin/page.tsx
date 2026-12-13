@@ -8,6 +8,8 @@ import {
 import { getSupabase } from "@/lib/supabase";
 import { Banner, Card, DarkCard, Eyebrow, PageHead } from "@/components/ui";
 import { Reveal, Skeleton, Spinner } from "@/components/motion";
+import { useLang } from "@/components/LanguageProvider";
+import { useRole } from "@/components/RoleProvider";
 
 type Stats = {
   hostsTotal: number; routersTotal: number; routersOnline: number;
@@ -52,7 +54,7 @@ const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const fmtDateTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
-const PACK_LABEL: Record<string, string> = { trial10: "Free trial · 10 min", gb1: "1 GB · ₹5", gb2: "2 GB · ₹10", gb3: "3 GB · ₹15", gb10: "10 GB · ₹45", free15: "Free 15 min (old)", hour5: "₹5 · 1 hour (old)", day10: "₹10 · 1 day (old)" };
+const PACK_LABEL: Record<string, string> = { trial10: "Free trial · 5 min", gb1: "1 GB · ₹5", gb2: "2 GB · ₹10", gb3: "3 GB · ₹15", gb10: "10 GB · ₹45", free15: "Free 15 min (old)", hour5: "₹5 · 1 hour (old)", day10: "₹10 · 1 day (old)" };
 
 function StatusPill({ status }: { status: string | null }) {
   const s = status ?? "—";
@@ -73,7 +75,13 @@ const smallBtnCls = "rounded-full bg-coal px-3.5 py-1.5 text-xs font-semibold te
 const ghostBtnCls = "rounded-full bg-ink/5 px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-ink/10 disabled:opacity-50";
 
 export default function AdminPage() {
-  const [state, setState] = useState<"loading" | "signed-out" | "denied" | "error" | "ready">("loading");
+  const { t } = useLang();
+  const { role, email: signedInEmail, adminMode, setAdminMode } = useRole();
+  const [state, setState] = useState<"loading" | "gate" | "denied" | "error" | "ready">("loading");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [entering, setEntering] = useState(false);
+  const [enterError, setEnterError] = useState<string | null>(null);
   const [data, setData] = useState<Overview | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -92,29 +100,55 @@ export default function AdminPage() {
   }, []);
 
   const load = useCallback(async () => {
+    // Host mode never loads admin data: deliberate admin mode required.
+    if (!adminMode) { setState("gate"); return; }
     const t = await token();
-    if (!t) { setState("signed-out"); return; }
+    if (!t) { setAdminMode(null); setState("gate"); return; }
     try {
-      const res = await fetch("/api/admin", { headers: { Authorization: `Bearer ${t}` } });
-      if (res.status === 401) { setState("signed-out"); return; }
+      const res = await fetch("/api/admin", { headers: { Authorization: `Bearer ${t}`, "x-admin-token": adminMode.token } });
+      if (res.status === 401) { setAdminMode(null); setState("gate"); return; }
       if (res.status === 403) { setState("denied"); return; }
       if (!res.ok) { setState("error"); return; }
       const ov = (await res.json()) as Overview;
       setData(ov); setDnsDraft(ov.config.dns); setGlobalDraft(ov.config.settings);
       setState("ready");
     } catch { setState("error"); }
-  }, [token]);
+  }, [token, adminMode, setAdminMode]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (role !== null) load(); }, [load, role]);
+  useEffect(() => { if (signedInEmail && !adminEmail) setAdminEmail(signedInEmail); }, [signedInEmail, adminEmail]);
+
+  async function enterAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    setEntering(true); setEnterError(null);
+    try {
+      const res = await fetch("/api/admin/enter", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: adminEmail.trim(), password: adminPassword }),
+      });
+      const j = await res.json().catch(() => ({})) as { email?: string; token?: string; expiresAt?: number; code?: string };
+      if (!res.ok || !j.token || !j.email || !j.expiresAt) {
+        setEnterError(j.code === "forbidden" ? t.adminNotAllowed : t.adminWrongPassword);
+        return;
+      }
+      // Establish the matching Supabase session, then switch role fully.
+      const supabase = getSupabase();
+      if (supabase) await supabase.auth.signInWithPassword({ email: adminEmail.trim(), password: adminPassword });
+      setAdminPassword("");
+      setAdminMode({ email: j.email, token: j.token, expiresAt: j.expiresAt });
+    } catch { setEnterError(t.adminWrongPassword); }
+    finally { setEntering(false); }
+  }
+  function exitAdmin() { setAdminMode(null); setData(null); setState("gate"); }
 
   const act = useCallback(async (key: string, body: Record<string, unknown>, doneMsg: string) => {
     const t = await token();
-    if (!t) { setState("signed-out"); return; }
+    if (!t || !adminMode) { setAdminMode(null); setState("gate"); return; }
     setBusy(key); setNotice(null);
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
-        headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${t}`, "x-admin-token": adminMode.token, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -126,7 +160,7 @@ export default function AdminPage() {
       await load();
     } catch { setNotice("Network error. Please retry."); }
     finally { setBusy(null); }
-  }, [token, load]);
+  }, [token, load, adminMode, setAdminMode]);
 
   if (state === "loading") {
     return (<div className="space-y-4 pt-2" aria-busy="true" aria-label="Loading admin panel">
@@ -134,29 +168,29 @@ export default function AdminPage() {
       <div className="grid grid-cols-2 gap-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
       <Skeleton className="h-52" /></div>);
   }
-  if (state === "signed-out") {
+  if (state === "gate" || state === "denied") {
     return (
       <div className="space-y-4 pt-2">
-        <PageHead eyebrow="Hotspot De" title="Admin panel" subtitle="Hosts, routers, revenue and payouts." icon={ShieldCheck} />
-        <Card className="text-center">
-          <Lock className="hd-bob mx-auto text-ink/40" size={36} aria-hidden />
-          <p className="mt-3 font-semibold">Sign in to continue</p>
-          <p className="mt-1 text-sm text-ink/55">The admin panel uses your host account sign-in.</p>
-          <Link href="/host" className="mt-4 inline-flex rounded-full bg-coal px-5 py-2.5 text-sm font-semibold text-white">
-            Go to owner login
-          </Link>
-        </Card>
-      </div>
-    );
-  }
-  if (state === "denied") {
-    return (
-      <div className="space-y-4 pt-2">
-        <PageHead eyebrow="Hotspot De" title="Admin panel" subtitle="Hosts, routers, revenue and payouts." icon={ShieldCheck} />
-        <Card className="text-center">
-          <Ban className="mx-auto text-red-500" size={36} aria-hidden />
-          <p className="mt-3 font-semibold">Access denied</p>
-          <p className="mt-1 text-sm text-ink/55">This account is not on the admin allowlist.</p>
+        <PageHead eyebrow="Hotspot De" title={t.adminMode} subtitle={t.adminSeparateNote} icon={ShieldCheck} />
+        <Card>
+          <form onSubmit={enterAdmin} className="space-y-3">
+            <label className="block text-sm font-semibold">{t.email}
+              <input type="email" required autoComplete="username" value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                className="mt-1.5 w-full rounded-2xl bg-ink/5 px-4 py-3 text-base font-medium outline-none focus:ring-2 focus:ring-coal/25" />
+            </label>
+            <label className="block text-sm font-semibold">{t.adminPassword}
+              <input type="password" required autoComplete="current-password" value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                className="mt-1.5 w-full rounded-2xl bg-ink/5 px-4 py-3 text-base font-medium outline-none focus:ring-2 focus:ring-coal/25" />
+            </label>
+            {enterError && <p role="alert" className="rounded-2xl bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-700">{enterError}</p>}
+            <button type="submit" disabled={entering} aria-busy={entering}
+              className="hd-tap flex w-full items-center justify-center gap-2 rounded-full bg-coal py-3.5 text-sm font-semibold text-white disabled:opacity-50">
+              {entering ? <Spinner /> : <Lock size={16} aria-hidden />} {t.enterAdminMode}
+            </button>
+          </form>
+          <Link href="/host" className="mt-4 block text-center text-sm font-semibold text-ink/60 underline">{t.backToHost}</Link>
         </Card>
       </div>
     );
@@ -199,7 +233,8 @@ export default function AdminPage() {
         }
       />
       <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-ink/50">
-        <ShieldCheck size={14} className="text-accent" aria-hidden /> Signed in as {data.adminEmail}
+        <ShieldCheck size={14} className="text-accent" aria-hidden /> {t.adminMode} · {data.adminEmail}
+        <button type="button" onClick={exitAdmin} className="ml-auto rounded-full bg-ink/5 px-3 py-1.5 text-xs font-bold text-ink">{t.exitAdminMode}</button>
       </p>
       {notice && <Banner tone="success" className="!rounded-2xl !px-4 !py-2.5">{notice}</Banner>}
       <div className="flex gap-1.5 rounded-full bg-white p-1.5 shadow-soft" role="tablist" aria-label="Admin sections">
