@@ -9,7 +9,7 @@ import RoleGate from "@/components/RoleGate";
 import { useRole } from "@/components/RoleProvider";
 import { guestTokenClaims, makeGuestSession } from "@/lib/roles";
 import { fmt } from "@/lib/i18n";
-import { Banner, Card, DemoBadge, PageHead, PillButton } from "@/components/ui";
+import { Banner, Card, DemoBadge, PageHead, PillButton, PillLink, Stepper } from "@/components/ui";
 import { Skeleton } from "@/components/motion";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
@@ -130,8 +130,15 @@ function LoginInner() {
     <div className="hd-fade-up space-y-5">
       <PageHead eyebrow={t.tagline} title={t.welcome} subtitle={t.heroLoginSub} icon={MessageCircle} />
       <RoleGate>
+      <Stepper steps={[t.stepNumber, t.stepOtp, t.stepPack, t.stepOnline]} current={step === "phone" ? 0 : step === "otp" ? 1 : step === "pack" ? 2 : 3} />
       {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
-      {!sessionId && !DEMO && <Banner tone="warn">{t.sessionMissing}</Banner>}
+      {!sessionId && !DEMO && step !== "done" && (
+        <Card className="!p-4">
+          <h2 className="font-bold">{t.noWifiTitle}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink/60">{t.noWifiText}</p>
+          <a href="/packs" className="mt-2 inline-block text-sm font-bold underline">{t.seePacks}</a>
+        </Card>
+      )}
       {error && <Banner key={error}>{error}</Banner>}
 
       <Card>
@@ -180,18 +187,20 @@ function LoginInner() {
                   <span className="flex items-center gap-3">
                     <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#16a34a]" />
                     <span><span className="font-bold">{t[p.labelKey]}{p.subKey ? ` · ${t[p.subKey]}` : ""}</span>
-                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t.unlimited}{p.id === "hour5" ? ` · ${t.mostPopular}` : ""}</span></span>
+                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{p.id === "free15" ? t.packForWhoFree : p.id === "hour5" ? t.packForWhoHour : t.packForWhoDay}</span>
+                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t.unlimitedData} · 5 Mbps · {t.oneDevice}{p.id === "hour5" ? ` · ${t.mostPopular}` : ""}</span></span>
                   </span>
                   <span className="text-xl font-bold tracking-tight">{p.priceInr === 0 ? "₹0" : `₹${p.priceInr}`}</span>
                 </label>
               ))}
             </fieldset>
             {pack.priceInr > 0 && (<>
-              <p className="mt-5 text-sm text-ink/55">{t.upiHint}</p>
+              <p className="mt-5 text-sm text-ink/55">{t.upiHint} {t.upiOptionalHint}</p>
               <label htmlFor="upi" className="mt-2 block text-sm font-semibold">{t.upiId}</label>
               <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1.5 text-base`} autoComplete="off" />
             </>)}
             <PillButton loading={busy} className="mt-5">{busy ? t.processing : pack.priceInr === 0 ? t.startFree : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
+            <p className="mt-2.5 text-center text-[13px] text-ink/50">{t.afterPay}</p>
           </form>
         )}
         {step === "done" && (
@@ -201,11 +210,15 @@ function LoginInner() {
             <p className="mt-1 text-sm text-ink/55">{t.connectedHint}</p>
             <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink/45">{t.timeLeft}</p>
             <p className="mt-1 font-mono text-4xl font-bold tabular-nums tracking-tight">{mmss}</p>
+            <p className="mx-auto mt-3 max-w-[34ch] text-sm text-ink/55">{t.startBrowsing}</p>
+            <PillLink href="/my" className="mt-5 text-left">{t.goMyWifi}</PillLink>
           </div>
         )}
         </div>
       </Card>
-      <p className="px-2 text-center text-xs leading-relaxed text-ink/50">{t.terms}</p>
+      <p className="px-2 text-center text-xs leading-relaxed text-ink/50">{t.terms}{" "}
+        <a href="/privacy" className="font-semibold underline">{t.privacy}</a> · <a href="/terms" className="font-semibold underline">{t.termsWord}</a>
+      </p>
       <p className="text-center">
         <a href="/host" className="group hd-tap inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-soft">
           <Store size={15} aria-hidden className="hd-icon-wiggle" /> {t.hostLink.replace(" →", "")}

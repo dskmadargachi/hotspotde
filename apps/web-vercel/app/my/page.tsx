@@ -25,10 +25,15 @@ export default function MyWifiPage() {
         </Card>
       ) : (
         <Card>
-          <DemoBadge label={t.demoWord} />
-          <p className="mt-2 text-sm font-medium">{t.demoDashboard}</p>
-          <p className="mt-0.5 text-sm text-ink/55">{t.demoDashboardHint}</p>
-          <PillLink href="/login" className="mt-4">{t.loginWithNumber}</PillLink>
+          <h2 className="font-bold">{t.notLoggedInTitle}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink/60">{t.notLoggedInText}</p>
+          <ol className="mt-3 space-y-2 text-sm text-ink/70">
+            {[t.connectStep1, t.connectStep2, t.connectStep3].map((step, i) => (
+              <li key={step} className="flex gap-2.5"><span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-coal text-xs font-bold text-white">{i + 1}</span><span>{step}</span></li>
+            ))}
+          </ol>
+          <PillLink href="/packs" className="mt-4">{t.buyPackCta}</PillLink>
+          <p className="mt-3 text-xs text-ink/50">{t.sampleBelow}</p>
         </Card>
       )}
 
@@ -68,17 +73,7 @@ export default function MyWifiPage() {
         </div>
       </section></Reveal>
 
-      <Reveal delay={60}><Card>
-        <h2 className="font-bold">{t.howToConnect}</h2>
-        <ol className="mt-3 space-y-3 text-sm leading-relaxed text-ink/70">
-          {[t.connectStep1, t.connectStep2, t.connectStep3].map((step, i) => (
-            <li key={step} className="flex gap-3">
-              <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-coal text-xs font-bold text-white">{i + 1}</span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
-      </Card></Reveal>
+      {guestPhone && <PillLink href="/packs">{t.buyPackCta}</PillLink>}
       </RoleGate>
     </div>
   );

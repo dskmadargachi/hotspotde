@@ -131,3 +131,24 @@ export function PageHead({ eyebrow, title, subtitle, right }:
     </div>
   );
 }
+
+/** Plain step indicator for the guest journey: numbered circles joined
+ *  by a line, current step black, done steps ticked. Labels stay short
+ *  so a first-time guest always knows where they are and what is next. */
+export function Stepper({ steps, current }: { steps: string[]; current: number }) {
+  return (
+    <ol className="flex items-start px-1" aria-label={steps[current]}>
+      {steps.map((label, i) => (
+        <li key={label} className={`flex items-start ${i < steps.length - 1 ? "flex-1" : ""}`} aria-current={i === current ? "step" : undefined}>
+          <span className="flex w-12 shrink-0 flex-col items-center gap-1 text-center">
+            <span aria-hidden className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-extrabold transition ${i < current ? "bg-leaf-500 text-white" : i === current ? "bg-coal text-white shadow-soft" : "bg-white text-ink/40 ring-1 ring-black/10"}`}>
+              {i < current ? "✓" : i + 1}
+            </span>
+            <span className={`text-[11px] font-bold leading-tight ${i === current ? "text-ink" : "text-ink/45"}`}>{label}</span>
+          </span>
+          {i < steps.length - 1 && <span aria-hidden className={`mx-0.5 mt-4 h-0.5 flex-1 rounded-full ${i < current ? "bg-leaf-500" : "bg-ink/10"}`} />}
+        </li>
+      ))}
+    </ol>
+  );
+}

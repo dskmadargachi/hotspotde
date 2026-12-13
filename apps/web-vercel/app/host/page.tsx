@@ -143,7 +143,7 @@ export default function HostPage() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} subtitle={t.heroHostSub} icon={Store} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
-      {s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
+      {(userEmail || !configured) && s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
       {userEmail && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">
           <span className="truncate">{userEmail}</span>
@@ -175,6 +175,12 @@ export default function HostPage() {
             </div>
             <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
             {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
+            <ul className="mt-5 space-y-2 border-t border-appbg pt-4 text-sm text-ink/70">
+              {[t.hostGets1, t.hostGets2, t.hostGets3].map((line) => (
+                <li key={line} className="flex gap-2.5"><span aria-hidden className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-leaf-50 text-[11px] font-extrabold text-leaf-600">✓</span>{line}</li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[13px] leading-relaxed text-ink/50">{t.hostLoginHelp}</p>
             <p className="mt-4 text-center text-sm">
               <button type="button" disabled={busy} onClick={forgotPassword}
                 className="font-semibold text-ink/70 underline disabled:opacity-40">
@@ -185,7 +191,7 @@ export default function HostPage() {
         </Card>
       )}
 
-      {!s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
+      {!userEmail && configured ? null : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
         <>
           <Reveal><div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
@@ -209,7 +215,7 @@ export default function HostPage() {
                 <p className="text-[28px] font-bold leading-none tracking-tight"><CountUp value={s.guestsNow} /></p>
                 <Users size={20} aria-hidden className="text-ink/40" />
               </div>
-              <p className="mt-2 break-words text-xs leading-relaxed text-ink/55">{s.guestIds.join(", ") || t.noGuestsYet} ({t.anonymised})</p>
+              <p className="mt-2 break-words text-xs leading-relaxed text-ink/55">{s.guestsNow > 0 ? t.anonymised : t.noGuestsYet}</p>
             </Card>
           </div></Reveal>
 
@@ -240,7 +246,7 @@ export default function HostPage() {
 
           <Card>
             <h2 className="flex items-center gap-2 font-bold"><MapPin size={18} aria-hidden /> {t.myLocation}</h2>
-            <p className="mt-1 text-sm text-ink/55">{hostName}{s.demo ? ` · ${t.demoLocation}` : ""} · {s.routerOnline ? t.online : t.offline} ({t.liveViaRealtime})</p>
+            <p className="mt-1 text-sm text-ink/55">{hostName}{s.demo ? ` · ${t.demoLocation}` : ""} · {s.routerOnline ? t.online : t.offline}</p>
             {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
             <div className="mt-4 flex items-center justify-between">
               <span id="sharing-label" className="font-semibold">{t.sharing} {s.settings.sharingOn ? "ON" : "OFF"}</span>

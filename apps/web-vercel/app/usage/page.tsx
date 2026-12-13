@@ -1,7 +1,8 @@
 "use client";
 import { BarChart3, MapPin, Package, ReceiptIndianRupee } from "lucide-react";
 import RoleGate from "@/components/RoleGate";
-import { BarChart, Card, DemoBadge, Eyebrow, PageHead } from "@/components/ui";
+import { useRole } from "@/components/RoleProvider";
+import { BarChart, Card, DemoBadge, Eyebrow, PageHead, PillLink } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
 import { Reveal } from "@/components/motion";
@@ -24,6 +25,7 @@ function Row({ Icon, name, when, right, status, statusActive }: { Icon: typeof P
 
 export default function UsagePage() {
   const { t } = useLang();
+  const { guestPhone } = useRole();
   const recentPacks = [
     { name: t.demoPackDay, when: t.whenToday, right: D.recentPacks[0].used, status: t.statusActive, statusActive: true },
     { name: t.demoPackHour, when: t.when3DaysAgo, right: D.recentPacks[1].used, status: t.statusEnded, statusActive: false },
@@ -40,6 +42,14 @@ export default function UsagePage() {
     <div className="hd-fade-up space-y-5">
       <PageHead eyebrow="Hotspot De" title={t.navUsage} subtitle={t.heroUsageSub} icon={BarChart3} right={<DemoBadge label={t.demoWord} />} />
       <RoleGate>
+      {!guestPhone && (
+        <Card>
+          <h2 className="font-bold">{t.usageEmptyTitle}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink/60">{t.usageEmptyText}</p>
+          <PillLink href="/packs" className="mt-4">{t.buyPackCta}</PillLink>
+          <p className="mt-3 text-xs text-ink/50">{t.sampleBelow}</p>
+        </Card>
+      )}
 
       <Card>
         <div className="flex items-start justify-between gap-3">

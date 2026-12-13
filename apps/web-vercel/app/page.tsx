@@ -6,18 +6,17 @@ import { Card, DarkCard, PillLink } from "@/components/ui";
 import { useRole } from "@/components/RoleProvider";
 import { Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
-import { fmt } from "@/lib/i18n";
 import { CountUp, Reveal } from "@/components/motion";
 
 export default function Home() {
   const { t } = useLang();
   const { role, guestPhone } = useRole();
   const packs = [
-    { name: t.free, price: "₹0", detail: t.packFreeDetail },
-    { name: t.hour, price: "₹5", detail: t.packHourDetail, popular: true },
-    { name: t.day, price: "₹10", detail: t.packDayDetail },
+    { name: t.free, price: "₹0", detail: t.packFreeDetail, forWho: t.packForWhoFree },
+    { name: t.hour, price: "₹5", detail: t.packHourDetail, forWho: t.packForWhoHour, popular: true },
+    { name: t.day, price: "₹10", detail: t.packDayDetail, forWho: t.packForWhoDay },
   ];
-  const [mode, setMode] = useState<"share" | "connect">("share");
+  const [mode, setMode] = useState<"share" | "connect">("connect");
   const [guests, setGuests] = useState(20);
   const [price, setPrice] = useState(10);
   const [days, setDays] = useState(26);
@@ -31,8 +30,6 @@ export default function Home() {
     { Icon: MessageCircle, title: t.connectStep2T, text: t.connectStep2X },
     { Icon: Wallet, title: t.connectStep3T, text: t.connectStep3X },
   ];
-  const checks = [t.heroCheck1, t.heroCheck2, t.heroCheck3];
-  const heroParts = fmt(t.heroText, { share: "30%" }).split("30%");
   return (
     <div className="space-y-5">
       {/* ---------------------------------------------------------- hero
@@ -47,9 +44,7 @@ export default function Home() {
         <h1 className="mt-3 max-w-[15ch] text-[38px] font-extrabold leading-[1.08] tracking-tight text-ink">
           {t.heroTitleA} <span className="bg-gradient-to-r from-sky-500 via-violet-500 to-rose-500 bg-clip-text text-transparent">{t.heroTitleB}</span>
         </h1>
-        <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-ink/60">
-          {heroParts[0]}<span className="font-bold text-ink">30%</span>{heroParts.slice(1).join("30%")}
-        </p>
+        <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-ink/60">{t.heroPlain}</p>
 
         {/* One role at a time: signed-in host/admin never sees guest CTAs. */}
         <div className="mt-5 space-y-2.5">
@@ -66,41 +61,71 @@ export default function Home() {
             <PillLink href="/host">{t.goDashboard}</PillLink>
           ) : (
             <>
-              <PillLink href="/host">{t.shareWifiCta}</PillLink>
-              <PillLink href={guestPhone ? "/my" : "/login"} light>{guestPhone ? t.navMy : t.needWifiCta}</PillLink>
+              <Link href={guestPhone ? "/my" : "/login"} className="hd-tap block rounded-3xl bg-coal p-4 text-white shadow-card transition hover:bg-black">
+                <span className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-3"><span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15"><Wifi size={20} /></span>
+                  <span><span className="block text-base font-extrabold">{guestPhone ? t.navMy : t.needWifiCta}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-white/65">{t.choiceGuestDesc}</span></span></span>
+                  <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-coal"><ArrowRight size={17} strokeWidth={2.4} /></span>
+                </span>
+              </Link>
+              <Link href="/host" className="hd-tap block rounded-3xl bg-white p-4 shadow-soft ring-1 ring-black/5 transition hover:-translate-y-0.5">
+                <span className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-3"><span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><Store size={20} /></span>
+                  <span><span className="block text-base font-extrabold">{t.shareWifiCta}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-ink/55">{t.choiceShareDesc}</span></span></span>
+                  <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-coal text-white"><ArrowRight size={17} strokeWidth={2.4} /></span>
+                </span>
+              </Link>
             </>
           )}
         </div>
 
-        <ul className="mt-5 space-y-2">
-          {checks.map((label) => (
-            <li key={label} className="flex items-center gap-2.5 text-[15px] font-medium text-ink/75">
-              <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-coal text-white"><Check size={13} strokeWidth={3} /></span>
-              {label}
-            </li>
-          ))}
-        </ul>
+      </section>
 
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          {packs.map((p) => (
-            <Link
-              key={p.name}
-              href={role === "guest" || role === null ? "/packs" : "/host"}
-              className={`hd-tap rounded-3xl p-3.5 text-center shadow-soft transition hover:-translate-y-0.5 ${
-                p.popular ? "bg-coal text-white" : "bg-white text-ink"
-              }`}
-            >
-              <span className={`block text-[10px] font-bold uppercase tracking-wider ${p.popular ? "text-white/60" : "text-ink/45"}`}>
-                {p.name}
-              </span>
-              <span className="mt-0.5 block text-xl font-extrabold leading-none tracking-tight">{p.price}</span>
-              <span className={`mt-1 block text-[10px] leading-snug ${p.popular ? "text-white/65" : "text-ink/50"}`}>
-                {p.detail}
-              </span>
-            </Link>
+      <Reveal delay={60}><section className="px-1">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.howItWorks}</p>
+        <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.startThreeSteps}</h2>
+        <div role="tablist" aria-label={t.howItWorks} className="mt-4 flex rounded-full bg-ink/5 p-1">
+          {([["connect", t.iConnect], ["share", t.iShare]] as const).map(([m, label]) => (
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+              className={`hd-tap flex-1 rounded-full py-2.5 text-sm font-bold transition ${mode === m ? "bg-coal text-white shadow-soft" : "text-ink/60"}`}>{label}</button>
           ))}
         </div>
-      </section>
+        <ol key={mode} className="mt-4 space-y-3">
+          {steps.map(({ Icon, title, text }, i) => (
+            <li key={title}><Card className="!p-4">
+              <div className="flex items-start gap-3.5">
+                <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-coal text-white"><Icon size={20} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold tracking-widest text-ink/40">0{i + 1}</p>
+                  <p className="font-bold">{title}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-ink/60">{text}</p>
+                  <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-ink/10">
+                    <div className="h-full rounded-full bg-coal" style={{ width: `${((i + 1) / 3) * 100}%` }} />
+                  </div>
+                </div>
+              </div>
+            </Card></li>
+          ))}
+        </ol>
+      </section></Reveal>
+
+      {(role === "guest" || role === null) && <Reveal delay={60}><section aria-label={t.packsHeading} className="space-y-3">
+        <h2 className="text-lg font-extrabold tracking-tight">{t.packsHeading}</h2>
+        {packs.map((p) => (
+          <Card key={p.name} className="!p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold">{p.name}{p.popular && <span className="ml-2 rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-bold text-leaf-600">{t.mostPopular}</span>}</h3>
+                <p className="mt-0.5 text-sm text-ink/55">{p.detail}</p><p className="mt-0.5 text-[13px] text-ink/45">{p.forWho}</p>
+              </div>
+              <p className="text-2xl font-extrabold tracking-tight">{p.price}</p>
+            </div>
+          </Card>
+        ))}
+        <PillLink href="/packs">{t.seeAllPacks}</PillLink>
+      </section></Reveal>}
 
       {/* ------------------------------------------- demo earnings card */}
       <Reveal><div className="relative mx-auto max-w-[320px]">
@@ -142,34 +167,6 @@ export default function Home() {
       </div>
       </div>
     </div></Reveal>
-
-      <Reveal delay={60}><section className="px-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.howItWorks}</p>
-        <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.startThreeSteps}</h2>
-        <div role="tablist" aria-label={t.howItWorks} className="mt-4 flex rounded-full bg-ink/5 p-1">
-          {([["share", t.iShare], ["connect", t.iConnect]] as const).map(([m, label]) => (
-            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-              className={`hd-tap flex-1 rounded-full py-2.5 text-sm font-bold transition ${mode === m ? "bg-coal text-white shadow-soft" : "text-ink/60"}`}>{label}</button>
-          ))}
-        </div>
-        <ol key={mode} className="mt-4 space-y-3">
-          {steps.map(({ Icon, title, text }, i) => (
-            <li key={title}><Card className="!p-4">
-              <div className="flex items-start gap-3.5">
-                <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-coal text-white"><Icon size={20} /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold tracking-widest text-ink/40">0{i + 1}</p>
-                  <p className="font-bold">{title}</p>
-                  <p className="mt-0.5 text-sm leading-relaxed text-ink/60">{text}</p>
-                  <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-ink/10">
-                    <div className="h-full rounded-full bg-coal" style={{ width: `${((i + 1) / 3) * 100}%` }} />
-                  </div>
-                </div>
-              </div>
-            </Card></li>
-          ))}
-        </ol>
-      </section></Reveal>
 
       <Reveal delay={60}><section className="px-1">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.calcEyebrow}</p>
@@ -220,22 +217,6 @@ export default function Home() {
         <p className="mt-3 px-1 text-xs leading-relaxed text-ink/50">{t.safetyNote}</p>
       </section></Reveal>
 
-      {(role === "guest" || role === null) && <Reveal delay={60}><section aria-label={t.packsHeading} className="space-y-3">
-        <h2 className="text-lg font-extrabold tracking-tight">{t.packsHeading}</h2>
-        {packs.map((p) => (
-          <Card key={p.name} className="!p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-bold">{p.name}{p.popular && <span className="ml-2 rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-bold text-leaf-600">{t.mostPopular}</span>}</h3>
-                <p className="mt-0.5 text-sm text-ink/55">{p.detail}</p>
-              </div>
-              <p className="text-2xl font-extrabold tracking-tight">{p.price}</p>
-            </div>
-          </Card>
-        ))}
-        <PillLink href="/packs">{t.seeAllPacks}</PillLink>
-      </section></Reveal>}
-
       <Reveal delay={60}><DarkCard className="!p-6">
         <h2 className="text-[30px] font-extrabold leading-tight tracking-tight">{t.getStartedToday}</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-white/65">{t.getStartedText}</p>
@@ -246,8 +227,8 @@ export default function Home() {
           </>) : role === "host" ? (
             <PillLink href="/host" light>{t.goDashboard}</PillLink>
           ) : (<>
-            <PillLink href="/host" light>{t.shareWifiCta}</PillLink>
-            <PillLink href="/login" className="!bg-transparent !text-white ring-1 ring-white/35">{t.needWifiCta}</PillLink>
+            <PillLink href={guestPhone ? "/my" : "/login"} light>{guestPhone ? t.navMy : t.needWifiCta}</PillLink>
+            <PillLink href="/host" className="!bg-transparent !text-white ring-1 ring-white/35">{t.shareWifiCta}</PillLink>
           </>)}
         </div>
       </DarkCard></Reveal>

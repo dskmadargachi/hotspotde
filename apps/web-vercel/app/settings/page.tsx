@@ -51,7 +51,7 @@ export default function SettingsPage() {
               ) : (
                 <>
                   <div className="flex justify-between"><dt className="text-ink/55">{t.phone}</dt><dd className="font-semibold">{maskedGuest}</dd></div>
-                  <div className="flex justify-between"><dt className="text-ink/55">{t.memberSince}</dt><dd className="font-semibold">{t.memberSinceValue}</dd></div>
+                  {guestPhone && <div className="flex justify-between"><dt className="text-ink/55">{t.memberSince}</dt><dd className="font-semibold">{t.memberSinceValue}</dd></div>}
                 </>
               )}
             </dl>
@@ -75,10 +75,10 @@ export default function SettingsPage() {
             <p className="mt-1.5 text-sm leading-relaxed text-ink/60">{t.privacyText}</p>
           </Card></Reveal>
 
-          <button type="button" onClick={logOut} disabled={signingOut} aria-busy={signingOut}
+          {(isStaff || guestPhone) && <button type="button" onClick={logOut} disabled={signingOut} aria-busy={signingOut}
             className="group hd-tap flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-sm font-semibold text-red-600 shadow-soft disabled:opacity-50">
             {signingOut ? <Spinner /> : <LogOut size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5" />} {t.logOut}
-          </button>
+          </button>}
         </>
       )}
     </div>

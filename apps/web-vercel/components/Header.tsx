@@ -48,7 +48,7 @@ export function Footer() {
     <footer className="px-1 pb-6 pt-4">
       <p className="flex items-center gap-2 font-extrabold tracking-tight"><Logo size={26} /> Hotspot De</p>
       <p className="mt-2 text-sm text-ink/55">{t.footerLine}</p>
-      <p className="mt-3 flex gap-5 text-sm font-semibold text-ink/70"><span>Privacy</span><span>Terms</span></p>
+      <p className="mt-3 flex gap-5 text-sm font-semibold text-ink/70"><Link href="/privacy" className="underline">{t.privacy}</Link><Link href="/terms" className="underline">{t.termsWord}</Link></p>
       <p className="mt-3 text-xs text-ink/45">© 2026 Hotspot De</p>
     </footer>
   );
