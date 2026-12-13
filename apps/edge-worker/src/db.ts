@@ -119,3 +119,35 @@ export async function insertGuestSession(env: Env, s: GuestSessionInsert): Promi
           payment_ref = EXCLUDED.payment_ref, expires_at = EXCLUDED.expires_at`;
   return true;
 }
+
+export interface GuestSessionRow {
+  pack_id: string;
+  amount_paise: number;
+  status: string;
+  started_at: string | null;
+  expires_at: string | null;
+  bytes_up: string;
+  bytes_down: string;
+  payment_ref: string | null;
+  location_label: string | null;
+  router_name: string | null;
+  created_at: string;
+}
+
+/** A guest's own sessions, newest first. Matched by phone_hash (the JWT
+ *  subject) so a guest only ever sees their own packs. Null = DB unset. */
+export async function guestSessions(env: Env, phoneHash: string): Promise<GuestSessionRow[] | null> {
+  const sql = getSql(env);
+  if (!sql) return null;
+  const rows = (await sql`
+    SELECT gs.pack_id, gs.amount_paise, gs.status, gs.started_at, gs.expires_at,
+           gs.bytes_up::text AS bytes_up, gs.bytes_down::text AS bytes_down,
+           gs.payment_ref, gs.created_at,
+           r.location_label, r.name AS router_name
+    FROM guest_sessions gs
+    LEFT JOIN routers r ON r.id = gs.router_id
+    WHERE gs.phone_hash = ${phoneHash}
+    ORDER BY gs.created_at DESC
+    LIMIT 50`) as GuestSessionRow[];
+  return rows;
+}

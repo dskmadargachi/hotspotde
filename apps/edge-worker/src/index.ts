@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { sha256Hex, signGuestJwt, verifyGuestJwt } from "./crypto";
-import { insertGuestSession } from "./db";
+import { guestSessions, insertGuestSession } from "./db";
 import { writeComplianceLog } from "./logging";
 import {
   computeRhid, decryptFas, drainQueue, gatewayOf, getSession, parseAuthmonGateway,
@@ -236,6 +236,81 @@ app.post("/nds/approve", async (c) => {
   return c.json({
     ok: true, packId: pack.id, secondsRemaining: pack.timeoutSec,
     expiresAt: expiresAt.toISOString(), dbWritten, complianceLogged: logged,
+  });
+});
+
+// --- Guest summary: the logged-in guest's OWN real packs/usage ---
+// Identity comes only from the guest JWT (sub = sha256(phone)); there is
+// no way to ask for someone else's data. Returns an explicit empty state
+// (current: null, recent: []) when the guest has never bought a pack.
+app.get("/api/guest/summary", async (c) => {
+  const auth = c.req.header("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!c.env.GUEST_JWT_SECRET || !token) return c.json({ error: "unauthorized" }, 401);
+  const claims = await verifyGuestJwt(c.env.GUEST_JWT_SECRET, token);
+  if (!claims) return c.json({ error: "unauthorized" }, 401);
+
+  let rows;
+  try {
+    rows = await guestSessions(c.env, claims.sub);
+  } catch (err) {
+    console.error("guest summary query failed", err);
+    return c.json({ error: "db_error" }, 502);
+  }
+  if (rows === null) return c.json({ error: "server_misconfigured" }, 503);
+
+  const now = Date.now();
+  const shape = (r: (typeof rows)[number]) => {
+    const pack = PACKS[r.pack_id];
+    const expiresMs = r.expires_at ? new Date(r.expires_at).getTime() : null;
+    const active = (r.status === "approved" || r.status === "active")
+      && expiresMs !== null && expiresMs > now;
+    return {
+      packId: r.pack_id,
+      packLabel: pack?.label ?? r.pack_id,
+      amountInr: r.amount_paise / 100,
+      status: active ? "active" : r.status === "approved" || r.status === "active" ? "expired" : r.status,
+      startedAt: r.started_at,
+      expiresAt: r.expires_at,
+      secondsRemaining: active && expiresMs ? Math.floor((expiresMs - now) / 1000) : 0,
+      durationSec: pack?.timeoutSec ?? null,
+      downloadKbps: pack?.downloadKbps ?? null,
+      // Real counters; the router/authmon must populate these — until then
+      // they stay 0 rather than showing invented usage.
+      bytesUsed: Number(r.bytes_up) + Number(r.bytes_down),
+      location: r.location_label ?? r.router_name ?? null,
+      paid: r.amount_paise > 0 && !!r.payment_ref,
+      createdAt: r.created_at,
+    };
+  };
+  const sessions = rows.map(shape);
+  const current = sessions.find((s) => s.status === "active") ?? null;
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const last14 = Array.from({ length: 14 }, (_, i) => {
+    const start = now - (13 - i) * dayMs;
+    const day = sessions.filter((s) => {
+      const t = new Date(s.startedAt ?? s.createdAt).getTime();
+      return t >= start - dayMs && t < start;
+    });
+    return {
+      date: new Date(start - dayMs).toISOString().slice(0, 10),
+      sessions: day.length,
+      bytesUsed: day.reduce((a, s) => a + s.bytesUsed, 0),
+    };
+  });
+  const last30 = sessions.filter((s) => new Date(s.startedAt ?? s.createdAt).getTime() >= now - 30 * dayMs);
+  return c.json({
+    ok: true,
+    current,
+    recent: sessions.slice(0, 10),
+    last14,
+    totals30: {
+      sessions: last30.length,
+      bytesUsed: last30.reduce((a, s) => a + s.bytesUsed, 0),
+      spentInr: last30.reduce((a, s) => a + s.amountInr, 0),
+      minutes: last30.reduce((a, s) => a + Math.round((s.durationSec ?? 0) / 60), 0),
+    },
   });
 });
 
