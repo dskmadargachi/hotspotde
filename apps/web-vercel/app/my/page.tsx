@@ -32,7 +32,7 @@ export default function MyWifiPage() {
         <>
           <Card>
             <p className="text-sm font-bold">{fmt(t.loggedInAs, { phone: `+91 ${guestSession.phone.slice(0, 2)}•••••${guestSession.phone.slice(-3)}` })}</p>
-            <p className="mt-0.5 text-sm text-ink/55">{t.guestSessionKept}</p>
+            <p className="mt-0.5 text-sm text-ink/65">{t.guestSessionKept}</p>
           </Card>
 
           {state.kind === "loading" && (
@@ -84,14 +84,14 @@ export default function MyWifiPage() {
                   <div className="min-w-0 flex-1">
                     <Eyebrow dark>{t.dataUsed}</Eyebrow>
                     <p className="mt-1 text-2xl font-bold tracking-tight">{formatBytes(c.bytesUsed)}</p>
-                    <p className="text-xs text-white/50">{c.dataLimitBytes ? fmt(t.ofTotal, { total: formatBytes(c.dataLimitBytes) }) : t.trialValidity} · {t.timeLeft}: {formatTimeLeft(c.secondsRemaining)}</p>
-                    {c.bytesUsed === 0 && <p className="mt-2 text-xs text-white/45">{t.dataCountingNote}</p>}
+                    <p className="text-xs text-white/65">{c.dataLimitBytes ? fmt(t.ofTotal, { total: formatBytes(c.dataLimitBytes) }) : t.trialValidity} · {t.timeLeft}: {formatTimeLeft(c.secondsRemaining)}</p>
+                    {c.bytesUsed === 0 && <p className="mt-2 text-xs text-white/65">{t.dataCountingNote}</p>}
                   </div>
                 </div>
                 <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-sm">
-                  <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/45"><Gauge size={12} aria-hidden /> {t.speed}</dt><dd className="mt-1 font-semibold">{c.downloadKbps ? `${Math.round(c.downloadKbps / 1024)} Mbps` : "—"}</dd></div>
-                  <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/45"><MapPin size={12} aria-hidden /> {t.location}</dt><dd className="mt-1 font-semibold">{c.location ?? "Hotspot De"}</dd></div>
-                  <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/45"><Timer size={12} aria-hidden /> {t.ends}</dt><dd className="mt-1 font-semibold">{formatDateTime(c.expiresAt)}</dd></div>
+                  <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/65"><Gauge size={12} aria-hidden /> {t.speed}</dt><dd className="mt-1 font-semibold">{c.downloadKbps ? `${Math.round(c.downloadKbps / 1024)} Mbps` : "—"}</dd></div>
+                  <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/65"><MapPin size={12} aria-hidden /> {t.location}</dt><dd className="mt-1 font-semibold">{c.location ?? "Hotspot De"}</dd></div>
+                  <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/65"><Timer size={12} aria-hidden /> {t.ends}</dt><dd className="mt-1 font-semibold">{formatDateTime(c.expiresAt)}</dd></div>
                 </dl>
               </DarkCard>
             );

@@ -40,20 +40,20 @@ export default function PackTiles({
           <>
             <span className="flex items-start justify-between gap-1">
               {badge ? (
-                <span className={`rounded-full px-1.5 py-px text-[9px] font-bold leading-tight ${selected ? "bg-leaf-500/25 text-leaf-300" : "bg-leaf-50 text-leaf-600"}`}>{badge}</span>
+                <span className={`rounded-full px-1.5 py-px text-[11px] font-bold leading-tight ${selected ? "bg-leaf-500/25 text-leaf-300" : "bg-leaf-50 text-leaf-600"}`}>{badge}</span>
               ) : <span />}
               {selected && <Check size={13} strokeWidth={3} aria-hidden className="shrink-0 text-leaf-400" />}
             </span>
             <span>
               <span className="block text-[19px] font-extrabold leading-none tracking-tight">{t[p.labelKey]}</span>
-              <span className={`mt-0.5 block text-[9.5px] font-medium leading-tight ${selected ? "text-white/60" : "text-ink/55"}`}>
+              <span className={`mt-0.5 block text-[11px] font-medium leading-tight ${selected ? "text-white/60" : "text-ink/65"}`}>
                 {PACK_SPEED_MBPS} Mbps · {validity}
               </span>
             </span>
             <span className="flex items-end justify-between gap-1">
               <span className="text-[18px] font-extrabold leading-none tracking-tight">₹{p.priceInr}</span>
               {p.id === "gb10" && p.priceInr < 50 && (
-                <span className={`text-[10px] font-semibold line-through ${selected ? "text-white/45" : "text-ink/45"}`}>{t.wasPrice}</span>
+                <span className={`text-[10px] font-semibold line-through ${selected ? "text-white/65" : "text-ink/65"}`}>{t.wasPrice}</span>
               )}
             </span>
           </>
@@ -78,7 +78,7 @@ export default function PackTiles({
       })}
       <div aria-hidden className="flex aspect-square w-full flex-col items-start justify-center gap-1 rounded-2xl bg-coal p-2.5 text-white">
         <span className="text-[15px] font-extrabold leading-tight">{PACK_SPEED_MBPS} Mbps</span>
-        <span className="text-[9.5px] font-medium leading-tight text-white/60">UPI · GPay · PhonePe</span>
+        <span className="text-[11px] font-medium leading-tight text-white/60">UPI · GPay · PhonePe</span>
       </div>
     </div>
   );

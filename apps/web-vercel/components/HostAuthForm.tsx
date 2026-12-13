@@ -145,7 +145,7 @@ export default function HostAuthForm({ onDone }: { onDone?: () => void }) {
           value={value} onChange={(e) => set(e.target.value)} className={`${inputCls} pr-11`} />
         <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
           onClick={() => setShowPassword((v) => !v)}
-          className="hd-tap absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
+          className="hd-tap absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink/65 hover:bg-black/5">
           {showPassword ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
         </button>
       </div>
@@ -172,7 +172,7 @@ export default function HostAuthForm({ onDone }: { onDone?: () => void }) {
           <UserRound size={22} />
         </span>
         <h3 className="mt-2.5 text-lg font-extrabold tracking-tight">{t.accountExistsTitle}</h3>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">{t.accountExistsText}</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/65">{t.accountExistsText}</p>
         <Link href="/host" className="hd-tap mt-4 flex w-full items-center justify-center rounded-full bg-coal py-3 font-bold text-white hover:bg-black">
           {t.goToLogin}
         </Link>
@@ -191,7 +191,7 @@ export default function HostAuthForm({ onDone }: { onDone?: () => void }) {
             <MailCheck size={22} />
           </span>
           <h3 className="mt-2.5 text-lg font-extrabold tracking-tight">{t.checkInboxTitle}</h3>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">{t.checkInboxText}</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-ink/65">{t.checkInboxText}</p>
           <p className="mt-1.5 break-all text-sm font-bold">{email.trim().toLowerCase()}</p>
           <p className="mx-auto mt-2 max-w-sm rounded-2xl bg-appbg px-3 py-2 text-xs font-semibold text-ink/60">
             {t.confirmationNotWhatsapp}
@@ -201,13 +201,13 @@ export default function HostAuthForm({ onDone }: { onDone?: () => void }) {
         {notice && !error && <Banner tone="success" className="mt-2.5 !rounded-2xl !p-3">{notice}</Banner>}
         <div className="mt-3 rounded-2xl bg-appbg px-3.5 py-2.5 text-sm">
           <p className="font-bold">{t.mailNotComing}</p>
-          <p className="mt-0.5 text-ink/55">{t.mailNotComingTips}</p>
+          <p className="mt-0.5 text-ink/65">{t.mailNotComingTips}</p>
         </div>
         <button type="button" disabled={busy || resendIn > 0} onClick={resendConfirmation}
           className="hd-tap mt-3 w-full rounded-full bg-coal py-3 font-bold text-white disabled:opacity-40">
           {resendIn > 0 ? fmt(t.resendConfirmationIn, { sec: resendIn }) : t.resendConfirmation}
         </button>
-        <p className="mt-2.5 text-center text-sm text-ink/55">{t.confirmThenLogin}</p>
+        <p className="mt-2.5 text-center text-sm text-ink/65">{t.confirmThenLogin}</p>
         <div className="mt-2 flex items-center justify-center gap-4 text-sm font-semibold">
           <button type="button" onClick={() => { setStep("details"); setNotice(""); setError(""); }}
             className="text-ink/70 underline">{t.changeEmail}</button>
@@ -231,16 +231,16 @@ export default function HostAuthForm({ onDone }: { onDone?: () => void }) {
             onChange={(e) => setEmail(e.target.value)} className={inputCls} />
           {phoneField("host-phone")}
           {passwordField("host-password", t.createPassword, password, setPassword)}
-          <p className="mt-1 text-xs text-ink/50">{t.passwordHint}</p>
+          <p className="mt-1 text-xs text-ink/65">{t.passwordHint}</p>
           {passwordField("host-confirm", t.confirmPasswordLabel, confirm, setConfirm)}
           <PillButton loading={busy} className="mt-4">{t.signUp}</PillButton>
-          <p className="mt-2 text-center text-xs text-ink/50">{t.signupEmailNote}</p>
+          <p className="mt-2 text-center text-xs text-ink/65">{t.signupEmailNote}</p>
         </form>
       )}
       {step === "profile" && (
         <form onSubmit={completeProfile} noValidate>
           <h3 className="font-extrabold tracking-tight">{t.finishProfile}</h3>
-          <p className="text-sm text-ink/55">{t.finishProfileSub}</p>
+          <p className="text-sm text-ink/65">{t.finishProfileSub}</p>
           <label htmlFor="host-name2" className={labelCls}>{t.fullName}</label>
           <input id="host-name2" type="text" autoComplete="name" value={name}
             onChange={(e) => setName(e.target.value)} className={inputCls} />

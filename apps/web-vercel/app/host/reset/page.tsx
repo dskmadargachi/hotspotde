@@ -136,7 +136,7 @@ export default function ResetPasswordPage() {
       ) : phase === "no-session" ? (
         <Card>
           <form onSubmit={resend}>
-            <p className="text-sm leading-relaxed text-ink/55">
+            <p className="text-sm leading-relaxed text-ink/65">
               {t.resetNoSessionHint}
             </p>
             {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
@@ -152,7 +152,7 @@ export default function ResetPasswordPage() {
       ) : (
         <Card>
           <form onSubmit={submit}>
-            <p className="text-sm leading-relaxed text-ink/55">{email ? fmt(t.resetForEmail, { email }) : t.resetFromLink}</p>
+            <p className="text-sm leading-relaxed text-ink/65">{email ? fmt(t.resetForEmail, { email }) : t.resetFromLink}</p>
             {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
             <label htmlFor="new-password" className="mt-5 block text-sm font-semibold">{t.newPassword}</label>
             <input id="new-password" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />

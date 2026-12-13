@@ -14,11 +14,11 @@ function Row({ Icon, name, when, right, status, statusActive }: { Icon: typeof P
       <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-appbg text-coal"><Icon size={16} className="hd-icon-wiggle" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{name}</span>
-        <span className="block text-xs text-ink/50">{when}</span>
+        <span className="block text-xs text-ink/65">{when}</span>
       </span>
       <span className="text-right">
         {right && <span className="block text-sm font-bold">{right}</span>}
-        {status && <span className={`block text-xs font-semibold ${statusActive ? "text-leaf-600" : "text-ink/45"}`}>{status}</span>}
+        {status && <span className={`block text-xs font-semibold ${statusActive ? "text-leaf-600" : "text-ink/65"}`}>{status}</span>}
       </span>
     </li>
   );
@@ -84,7 +84,7 @@ export default function UsagePage() {
                   <div className="mt-4">
                     <BarChart values={s.last14.map((d) => d.bytesUsed)} labels={[t.daysAgo14, t.daysAgo7, t.today]} />
                   </div>
-                  {total14 === 0 && <p className="mt-3 text-xs text-ink/50">{t.dataCountingNote}</p>}
+                  {total14 === 0 && <p className="mt-3 text-xs text-ink/65">{t.dataCountingNote}</p>}
                 </Card>
 
                 <Card>

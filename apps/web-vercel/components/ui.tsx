@@ -4,7 +4,7 @@ import { Spinner } from "@/components/motion";
 import type { ReactNode } from "react";
 
 export function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
-  return <p className={`text-[11px] font-bold uppercase tracking-[0.14em] ${dark ? "text-white/50" : "text-ink/45"}`}>{children}</p>;
+  return <p className={`text-[11px] font-bold uppercase tracking-[0.14em] ${dark ? "text-white/65" : "text-ink/65"}`}>{children}</p>;
 }
 
 export function Card({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
@@ -57,7 +57,7 @@ export function Banner({ tone = "error", children, className = "" }:
 export function StatTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="hd-card-hover rounded-3xl bg-white p-4 shadow-soft">
-      <p className="text-xs font-medium text-ink/50">{label}</p>
+      <p className="text-xs font-medium text-ink/65">{label}</p>
       <p className="mt-1 text-xl font-bold tracking-tight">{value}</p>
     </div>
   );
@@ -74,7 +74,7 @@ export function ProgressRing({ pct, label, sub, dark = true }: { pct: number; la
           strokeDasharray={c} strokeDashoffset={c - (clamped / 100) * c} />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
-        <div><p className="text-base font-bold leading-none">{label}</p><p className={`mt-1 text-[10px] ${dark ? "text-white/55" : "text-ink/50"}`}>{sub}</p></div>
+        <div><p className="text-base font-bold leading-none">{label}</p><p className={`mt-1 text-[10px] ${dark ? "text-white/55" : "text-ink/65"}`}>{sub}</p></div>
       </div>
     </div>
   );
@@ -103,7 +103,7 @@ export function BarChart({ values, labels, highlightLast = true, dark = false }:
         </div>
       </div>
       {labels && (
-        <div className="mt-2 flex justify-between text-[11px] font-medium text-ink/45">
+        <div className="mt-2 flex justify-between text-[11px] font-medium text-ink/65">
           {labels.map((l) => <span key={l}>{l}</span>)}
         </div>
       )}
@@ -120,9 +120,9 @@ export function PageHead({ eyebrow, title, subtitle, right }:
   return (
     <div className="hd-fade-up flex items-start justify-between gap-3 px-1 pb-1 pt-2">
       <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{eyebrow}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/65">{eyebrow}</p>
         <h1 className="mt-1 text-[32px] font-extrabold leading-[1.1] tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-[42ch] text-sm leading-relaxed text-ink/55">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 max-w-[42ch] text-sm leading-relaxed text-ink/65">{subtitle}</p>}
       </div>
       {right && <div className="shrink-0 pt-1">{right}</div>}
     </div>
@@ -138,10 +138,10 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
       {steps.map((label, i) => (
         <li key={label} className={`flex items-start ${i < steps.length - 1 ? "flex-1" : ""}`} aria-current={i === current ? "step" : undefined}>
           <span className="flex w-12 shrink-0 flex-col items-center gap-1 text-center">
-            <span aria-hidden className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-extrabold transition ${i < current ? "bg-leaf-500 text-white" : i === current ? "bg-coal text-white shadow-soft" : "bg-white text-ink/40 ring-1 ring-black/10"}`}>
+            <span aria-hidden className={`grid h-8 w-8 place-items-center rounded-full text-[13px] font-extrabold transition ${i < current ? "bg-leaf-500 text-white" : i === current ? "bg-coal text-white shadow-soft" : "bg-white text-ink/65 ring-1 ring-black/10"}`}>
               {i < current ? "✓" : i + 1}
             </span>
-            <span className={`text-[11px] font-bold leading-tight ${i === current ? "text-ink" : "text-ink/45"}`}>{label}</span>
+            <span className={`text-[11px] font-bold leading-tight ${i === current ? "text-ink" : "text-ink/65"}`}>{label}</span>
           </span>
           {i < steps.length - 1 && <span aria-hidden className={`mx-0.5 mt-4 h-0.5 flex-1 rounded-full ${i < current ? "bg-leaf-500" : "bg-ink/10"}`} />}
         </li>

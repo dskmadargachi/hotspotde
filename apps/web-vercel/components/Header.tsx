@@ -25,11 +25,11 @@ export default function Header() {
       <div className="flex items-center gap-1.5">
         <Link href={homeHref} aria-label="Hotspot De" className="group hd-tap flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
           <Logo size={34} />
-          <span className="whitespace-nowrap text-[15px]">Hotspot De</span>
+          <span className="whitespace-nowrap text-[15px] max-[380px]:hidden">Hotspot De</span>
         </Link>
         <span className="ml-auto flex items-center gap-1.5"><LanguageSwitcher />
         {pill && (
-          <Link href={pill.href} className="hd-tap flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-2.5 py-2 text-xs font-semibold text-white shadow-soft hover:bg-black">
+          <Link href={pill.href} className="hd-tap flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-3 py-2 text-xs font-semibold text-white shadow-soft hover:bg-black">
             <pill.Icon size={14} aria-hidden /> {pill.label}
           </Link>
         )}</span>
@@ -43,9 +43,9 @@ export function Footer() {
   return (
     <footer className="px-1 pb-6 pt-4">
       <p className="flex items-center gap-2 font-extrabold tracking-tight"><Logo size={26} /> Hotspot De</p>
-      <p className="mt-2 text-sm text-ink/55">{t.footerLine}</p>
-      <p className="mt-3 flex gap-5 text-sm font-semibold text-ink/70"><Link href="/privacy" className="underline">{t.privacy}</Link><Link href="/terms" className="underline">{t.termsWord}</Link></p>
-      <p className="mt-3 text-xs text-ink/45">© 2026 Hotspot De</p>
+      <p className="mt-2 text-sm text-ink/65">{t.footerLine}</p>
+      <p className="mt-1 flex gap-5 text-sm font-semibold text-ink/70"><Link href="/privacy" className="inline-flex min-h-11 items-center underline">{t.privacy}</Link><Link href="/terms" className="inline-flex min-h-11 items-center underline">{t.termsWord}</Link></p>
+      <p className="mt-3 text-xs text-ink/65">© 2026 Hotspot De</p>
     </footer>
   );
 }

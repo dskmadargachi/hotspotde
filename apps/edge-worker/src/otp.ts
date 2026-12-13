@@ -93,3 +93,17 @@ export async function verifyOtp(env: Env, phone: string, code: string): Promise<
   }
   return (await markOtpUsed(env, phone, row)) ? "ok" : "not_found";
 }
+
+/** Per-IP OTP cap (15/hour) so one client cannot spam many numbers and
+ *  burn the WhatsApp sender's reputation. Best-effort KV counter. */
+export async function isOtpIpRateLimited(env: Env, ip: string): Promise<boolean> {
+  if (!ip || ip === "unknown") return false;
+  const raw = await env.SESSIONS.get(`otp-ip:${ip}`);
+  return (raw ? parseInt(raw, 10) || 0 : 0) >= 15;
+}
+export async function recordOtpIpSent(env: Env, ip: string): Promise<void> {
+  if (!ip || ip === "unknown") return;
+  const key = `otp-ip:${ip}`;
+  const raw = await env.SESSIONS.get(key);
+  await env.SESSIONS.put(key, String((raw ? parseInt(raw, 10) || 0 : 0) + 1), { expirationTtl: 3600 });
+}

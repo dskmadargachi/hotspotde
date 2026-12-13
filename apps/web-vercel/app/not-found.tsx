@@ -12,7 +12,7 @@ export default function NotFound() {
           <Compass size={26} />
         </span>
         <h1 className="mt-4 text-xl font-extrabold tracking-tight">{t.notFoundTitle}</h1>
-        <p className="mt-1.5 text-sm text-ink/55">{t.notFoundText}</p>
+        <p className="mt-1.5 text-sm text-ink/65">{t.notFoundText}</p>
         <PillLink href="/" className="mt-5">{t.goHome}</PillLink>
       </Card>
     </div>

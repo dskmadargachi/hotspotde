@@ -173,6 +173,7 @@ export default function HostPage() {
     else { setError(""); setNotice(t.resendConfirmationSent); }
   }
   async function saveSettings(next: Summary["settings"] & { upiId?: string }) {
+    const prev = summary;
     setSummary((s) => (s ? { ...s, settings: next } : s)); setNotice("");
     try {
       const supabase = getSupabase();
@@ -181,11 +182,13 @@ export default function HostPage() {
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(hostSession ? { "x-host-token": hostSession.token } : {}) },
         body: JSON.stringify(next) });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok && prev) setSummary(prev);
       setNotice(res.ok ? t.settingsSaved : (data.error || t.couldNotSave));
-    } catch { setNotice(t.couldNotSaveConn); }
+    } catch { if (prev) setSummary(prev); setNotice(t.couldNotSaveConn); }
   }
 
   async function requestPayout() {
+    if (busy) return; setBusy(true);
     setNotice("");
     try {
       const supabase = getSupabase();
@@ -196,6 +199,7 @@ export default function HostPage() {
       if (res.ok) { setNotice(t.payoutRequested); loadSummary(); }
       else setNotice(data.error || t.couldNotSave);
     } catch { setNotice(t.couldNotSaveConn); }
+    finally { setBusy(false); }
   }
   const s = summary;
   const trend = { values: [Math.max(s?.earningsTodayInr ?? 0, 1), Math.max(s?.earningsMonthInr ?? 0, 1)], labels: [t.today, t.thisMonth], note: t.trendRealNote };
@@ -225,7 +229,7 @@ export default function HostPage() {
               <Store size={20} />
             </span>
             <h2 className="mt-2 text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
-            <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
+            <p className="text-sm text-ink/65">{t.ownerLoginSub}</p>
           </div>
           <form onSubmit={signIn} className="mt-1" noValidate>
             {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
@@ -238,14 +242,14 @@ export default function HostPage() {
             <label htmlFor="identifier" className="mt-3 block text-sm font-semibold">{t.emailOrMobile}</label>
             <input id="identifier" type="text" autoComplete="username" value={identifier}
               onChange={(e) => setIdentifier(e.target.value)} className={inputCls} />
-            <p className="mt-1 text-xs text-ink/50">{t.loginIdentifierHint}</p>
+            <p className="mt-1 text-xs text-ink/65">{t.loginIdentifierHint}</p>
             <label htmlFor="password" className="mt-3 block text-sm font-semibold">{t.password}</label>
             <div className="relative">
               <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
                 value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
               <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
                 onClick={() => setShowPassword((v) => !v)}
-                className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
+                className="hd-tap absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink/65 hover:bg-black/5">
                 {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
               </button>
             </div>
@@ -295,15 +299,15 @@ export default function HostPage() {
               <Eyebrow>{t.guestsNow}</Eyebrow>
               <div className="mt-2 flex items-center gap-3">
                 <p className="text-[28px] font-bold leading-none tracking-tight"><CountUp value={s.guestsNow} /></p>
-                <Users size={20} aria-hidden className="text-ink/40" />
+                <Users size={20} aria-hidden className="text-ink/65" />
               </div>
-              <p className="mt-2 break-words text-xs leading-relaxed text-ink/55">{s.guestsNow > 0 ? t.anonymised : t.noGuestsYet}</p>
+              <p className="mt-2 break-words text-xs leading-relaxed text-ink/65">{s.guestsNow > 0 ? t.anonymised : t.noGuestsYet}</p>
             </Card>
           </div></Reveal>
 
           <Card id="earnings">
             <div className="flex items-start justify-between gap-3">
-              <div><h2 className="font-bold">{t.earningsTrend}</h2><p className="mt-0.5 text-xs text-ink/50">{trend.note}</p></div>
+              <div><h2 className="font-bold">{t.earningsTrend}</h2><p className="mt-0.5 text-xs text-ink/65">{trend.note}</p></div>
             </div>
             <div className="mt-4"><BarChart values={trend.values} labels={trend.labels} /></div>
           </Card>
@@ -314,7 +318,7 @@ export default function HostPage() {
               <div className="mt-3 flex justify-center">
                 <ProgressRing dark={false} pct={Math.min(100, s.guestsNow * 10)} label={String(s.guestsNow)} sub={t.guestsNowSub} />
               </div>
-              <p className="mt-2 text-center text-xs text-ink/50">{fmt(t.speedLimitPerGuest, { mbps: s.settings.speedLimitMbps })}</p>
+              <p className="mt-2 text-center text-xs text-ink/65">{fmt(t.speedLimitPerGuest, { mbps: s.settings.speedLimitMbps })}</p>
             </Card>
             <Card id="alerts" className="!p-4">
               <h2 className="group flex items-center gap-1.5 text-sm font-bold"><Bell size={15} aria-hidden className="hd-icon-wiggle" /> {t.alerts}</h2>
@@ -326,7 +330,7 @@ export default function HostPage() {
 
           <Card>
             <h2 className="flex items-center gap-2 font-bold"><MapPin size={18} aria-hidden /> {t.myLocation}</h2>
-            <p className="mt-1 text-sm text-ink/55">{hostName} · {s.routerOnline ? t.online : t.offline}</p>
+            <p className="mt-1 text-sm text-ink/65">{hostName} · {s.routerOnline ? t.online : t.offline}</p>
             {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
             <div className="mt-4 flex items-center justify-between">
               <span id="sharing-label" className="font-semibold">{t.sharing} {s.settings.sharingOn ? "ON" : "OFF"}</span>
@@ -363,7 +367,7 @@ export default function HostPage() {
                 {t.saveUpi}
               </button>
             </div>
-            <p className="mt-3 text-xs text-ink/50">{t.routerApplyNote}</p>
+            <p className="mt-3 text-xs text-ink/65">{t.routerApplyNote}</p>
           </Card>
 
           <Card>
@@ -374,10 +378,10 @@ export default function HostPage() {
               {t.requestPayout}
             </button>
             <ul className="mt-1 divide-y divide-appbg">
-              {s.payouts.length === 0 && <li className="py-3 text-sm text-ink/55">{t.noPayouts}</li>}
+              {s.payouts.length === 0 && <li className="py-3 text-sm text-ink/65">{t.noPayouts}</li>}
               {s.payouts.map((p) => (
                 <li key={p.id} className="flex items-center justify-between py-3 text-sm">
-                  <span><span className="font-semibold">{p.period}</span>{p.upiRef && <span className="block text-xs text-ink/50">{p.upiRef}</span>}</span>
+                  <span><span className="font-semibold">{p.period}</span>{p.upiRef && <span className="block text-xs text-ink/65">{p.upiRef}</span>}</span>
                   <span className="text-right"><span className="font-bold">₹{p.amountInr.toLocaleString("en-IN")}</span>
                   <span className={`block text-xs font-semibold ${p.status === "paid" ? "text-leaf-600" : "text-marigold-500"}`}>{p.status === "paid" ? t.statusPaid : p.status}</span></span>
                 </li>
@@ -390,22 +394,22 @@ export default function HostPage() {
               <h2 className="text-sm font-bold">{t.routerStatus}</h2>
               {s.routerName ? (<>
                 <p className="mt-2 font-semibold">{s.routerName ?? t.routerWord}</p>
-                <p className="text-xs text-ink/55">{s.routerSsid ?? ""}{s.routerLocation ? ` · ${s.routerLocation}` : ""}</p>
+                <p className="text-xs text-ink/65">{s.routerSsid ?? ""}{s.routerLocation ? ` · ${s.routerLocation}` : ""}</p>
                 <p className={`mt-1 text-sm font-semibold ${s.routerOnline ? "text-leaf-600" : "text-red-500"}`}>
                   {s.routerOnline ? t.online : t.offline} · {s.guestsNow} {t.guestsNowSub}</p>
-                {s.routerLastSeenAt && <p className="text-xs text-ink/50">{t.lastSeen}: {new Date(s.routerLastSeenAt).toLocaleString()}</p>}
-              </>) : <p className="mt-2 text-sm text-ink/55">{t.noRouterYet}</p>}
+                {s.routerLastSeenAt && <p className="text-xs text-ink/65">{t.lastSeen}: {new Date(s.routerLastSeenAt).toLocaleString()}</p>}
+              </>) : <p className="mt-2 text-sm text-ink/65">{t.noRouterYet}</p>}
             </Card>
             <Card className="!p-4">
               <h2 className="text-sm font-bold">{t.dataShared}</h2>
               <p className="mt-2 text-xl font-bold">{((s.dataSharedBytes ?? 0) / 1024 ** 3).toFixed(1)} GB</p>
-              <p className="mt-1 text-xs text-ink/55">{t.sessionsThisMonth}: {s.sessionsMonth ?? 0}</p>
+              <p className="mt-1 text-xs text-ink/65">{t.sessionsThisMonth}: {s.sessionsMonth ?? 0}</p>
             </Card>
           </div>
 
           <Card className="text-center">
             <h2 className="flex items-center justify-center gap-2 font-bold"><QrCode size={18} aria-hidden /> {t.shopQr}</h2>
-            <p className="mt-1 text-sm text-ink/55">{t.shopQrNote}</p>
+            <p className="mt-1 text-sm text-ink/65">{t.shopQrNote}</p>
             {/* QR of the public portal login URL only — no personal data. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img alt="Hotspot De QR code" width={220} height={220} className="mx-auto mt-4 rounded-2xl bg-white p-2 shadow-soft"
@@ -428,14 +432,14 @@ export default function HostPage() {
             <div className="mb-4 flex items-center gap-3">
               <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><UserRound size={20} /></span>
               <div><h2 className="font-extrabold tracking-tight">{hostName}</h2>
-              <p className="text-xs font-semibold text-ink/55">{t.upiPayout} · {s.revenueSharePct ?? 50}% {t.revenueShare}</p></div>
+              <p className="text-xs font-semibold text-ink/65">{t.upiPayout} · {s.revenueSharePct ?? 50}% {t.revenueShare}</p></div>
             </div>
             <h2 className="sr-only">{t.profile}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
-              <div className="flex justify-between"><dt className="text-ink/55">{t.name}</dt><dd className="font-semibold">{hostName}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">{t.revenueShare}</dt><dd className="font-semibold">{s.revenueSharePct ?? 50}%</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">{t.payout}</dt><dd className="font-semibold">{t.monthlyToUpi}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">{t.sharingHours}</dt><dd className="font-semibold">{s.settings.openTime} – {s.settings.closeTime}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/65">{t.name}</dt><dd className="font-semibold">{hostName}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/65">{t.revenueShare}</dt><dd className="font-semibold">{s.revenueSharePct ?? 50}%</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/65">{t.payout}</dt><dd className="font-semibold">{t.monthlyToUpi}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/65">{t.sharingHours}</dt><dd className="font-semibold">{s.settings.openTime} – {s.settings.closeTime}</dd></div>
             </dl>
           </Card>
         </>

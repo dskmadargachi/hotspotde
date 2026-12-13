@@ -12,13 +12,17 @@ export type LivePack = {
 /** Built-in packs merged with super-admin price edits from
  *  /api/platform/status, so tiles and checkout always show the
  *  price the admin set. Falls back to defaults offline. */
+let statusPromise: Promise<any> | null = null;
+function platformStatus() {
+  if (!statusPromise) statusPromise = fetch("/api/platform/status", { signal: AbortSignal.timeout(8000) }).then((r) => r.json()).catch(() => null);
+  return statusPromise;
+}
 export function useLivePacks(): LivePack[] {
   const [packs, setPacks] = useState<LivePack[]>(() =>
     PACKS.map((p) => ({ ...p })));
   useEffect(() => {
     let alive = true;
-    fetch("/api/platform/status")
-      .then((r) => r.json())
+    platformStatus()
       .then((s) => {
         if (!alive || !Array.isArray(s?.packs)) return;
         setPacks(PACKS.map((p) => {

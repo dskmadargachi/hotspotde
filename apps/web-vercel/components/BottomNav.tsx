@@ -78,7 +78,7 @@ export default function BottomNav() {
             return (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
                 onClick={() => setHash(href.includes("#") ? `#${href.split("#")[1]}` : "")}
-                className={`hd-tap flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-2 text-[10px] font-semibold transition-colors duration-300 ${active ? "bg-coal text-white" : "text-ink/55 hover:text-ink"}`}>
+                className={`hd-tap flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-semibold transition-colors duration-300 ${active ? "bg-coal text-white" : "text-ink/65 hover:text-ink"}`}>
                 <Icon key={active ? "on" : "off"} size={19} strokeWidth={active ? 2.4 : 2} aria-hidden className={active ? "hd-nav-active-icon" : ""} />
                 {t[labelKey]}
               </Link>

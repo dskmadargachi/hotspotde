@@ -78,7 +78,7 @@ export default function Home() {
                 <span className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-3"><span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><Store size={20} /></span>
                   <span><span className="block text-base font-extrabold">{t.shareWifiCta}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-ink/55">{t.choiceShareDesc}</span></span></span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-ink/65">{t.choiceShareDesc}</span></span></span>
                   <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-coal text-white"><ArrowRight size={17} strokeWidth={2.4} /></span>
                 </span>
               </Link>
@@ -89,7 +89,7 @@ export default function Home() {
       </section>
 
       <Reveal delay={60}><section className="px-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.howItWorks}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/65">{t.howItWorks}</p>
         <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.startThreeSteps}</h2>
         <div role="tablist" aria-label={t.howItWorks} className="mt-4 flex rounded-full bg-ink/5 p-1">
           {([["connect", t.iConnect], ["share", t.iShare]] as const).map(([m, label]) => (
@@ -103,7 +103,7 @@ export default function Home() {
               <div className="flex items-start gap-3.5">
                 <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-coal text-white"><Icon size={20} /></span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold tracking-widest text-ink/40">0{i + 1}</p>
+                  <p className="text-[11px] font-bold tracking-widest text-ink/65">0{i + 1}</p>
                   <p className="font-bold">{title}</p>
                   <p className="mt-0.5 text-sm leading-relaxed text-ink/60">{text}</p>
                   <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-ink/10">
@@ -124,7 +124,7 @@ export default function Home() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold">{p.name}{p.popular && <span className="ml-2 rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-bold text-leaf-600">{t.mostPopular}</span>}</h3>
-                <p className="mt-0.5 text-sm text-ink/55">{p.detail}</p><p className="mt-0.5 text-[13px] text-ink/45">{p.forWho}</p>
+                <p className="mt-0.5 text-sm text-ink/65">{p.detail}</p><p className="mt-0.5 text-[13px] text-ink/65">{p.forWho}</p>
               </div>
               <p className="text-2xl font-extrabold tracking-tight">{p.price}</p>
             </div>
@@ -137,7 +137,7 @@ export default function Home() {
       {/* Host earnings preview: one clean card, example clearly labelled,
           no floating chips or overlapping elements. */}
       <Reveal delay={60}><section aria-label={t.navEarnings} className="px-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.calcEyebrow}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/65">{t.calcEyebrow}</p>
         <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.earningsThisMonth}</h2>
         <DarkCard className="mt-4 !p-5">
           <div className="flex items-start justify-between gap-3">
@@ -154,15 +154,15 @@ export default function Home() {
             <polyline points="0,26 16,21 32,23 48,15 64,17 80,9 100,4" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="hd-draw" style={{ ["--hd-dash" as string]: 160 }} />
           </svg>
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-            <div><p className="text-xs text-white/50">{t.guestsNow}</p><p className="mt-0.5 text-lg font-extrabold">3</p></div>
-            <div><p className="text-xs text-white/50">{t.sharedData}</p><p className="mt-0.5 text-lg font-extrabold">42 GB</p></div>
+            <div><p className="text-xs text-white/65">{t.guestsNow}</p><p className="mt-0.5 text-lg font-extrabold">3</p></div>
+            <div><p className="text-xs text-white/65">{t.sharedData}</p><p className="mt-0.5 text-lg font-extrabold">42 GB</p></div>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-white/55">{t.earningsExampleNote}</p>
         </DarkCard>
       </section></Reveal>
 
       <Reveal delay={60}><section className="px-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.calcEyebrow}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/65">{t.calcEyebrow}</p>
         <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.calcTitleA}{" "}
           <span className="bg-gradient-to-r from-sky-500 via-violet-500 to-rose-500 bg-clip-text text-transparent">{t.calcTitleB}</span></h2>
         <p className="mt-2 text-sm leading-relaxed text-ink/60">{t.calcSub}</p>
@@ -181,7 +181,7 @@ export default function Home() {
                 onChange={(e) => setter(Number(e.target.value))} className="mt-2 w-full" aria-label={label} />
             </div>
           ))}
-          <p className="text-xs leading-relaxed text-ink/50">{t.calcNote}</p>
+          <p className="text-xs leading-relaxed text-ink/65">{t.calcNote}</p>
           <DarkCard className="!p-5">
             <p className="text-sm text-white/60">{t.calcResult}</p>
             <p className="mt-1 text-[36px] font-extrabold leading-none tracking-tight">₹{estimate.toLocaleString("en-IN")}</p>
@@ -190,7 +190,7 @@ export default function Home() {
       </section></Reveal>
 
       <Reveal delay={60}><section className="px-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.safetyEyebrow}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/65">{t.safetyEyebrow}</p>
         <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.safetyTitle}</h2>
         <div className="mt-4 space-y-3">
           {[
@@ -207,7 +207,7 @@ export default function Home() {
             </Card>
           ))}
         </div>
-        <p className="mt-3 px-1 text-xs leading-relaxed text-ink/50">{t.safetyNote}</p>
+        <p className="mt-3 px-1 text-xs leading-relaxed text-ink/65">{t.safetyNote}</p>
       </section></Reveal>
 
       <Reveal delay={60}><DarkCard className="!p-6">

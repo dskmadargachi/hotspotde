@@ -15,9 +15,9 @@ export default function HostSignupPage() {
         <span aria-hidden className="mx-auto grid h-11 w-11 place-items-center rounded-3xl bg-coal text-white shadow-soft">
           <Store size={20} />
         </span>
-        <p className="mt-2 text-xs font-bold uppercase tracking-[0.18em] text-ink/45">{t.ownerMode}</p>
+        <p className="mt-2 text-xs font-bold uppercase tracking-[0.18em] text-ink/65">{t.ownerMode}</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{t.createHostAccount}</h1>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">{t.createHostAccountSub}</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/65">{t.createHostAccountSub}</p>
       </div>
       <Card className="!p-4 sm:!p-5">
         <HostAuthForm onDone={() => router.push("/host")} />

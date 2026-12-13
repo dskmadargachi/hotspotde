@@ -54,7 +54,7 @@ export default function LanguageSwitcher(_props?: {
         <ChevronDown
           size={13}
           aria-hidden
-          className={`text-ink/50 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`text-ink/65 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (

@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as { email?: string; password?: string } | null;
   const email = (body?.email ?? "").trim().toLowerCase();
   const password = body?.password ?? "";
-  if (!email || !password) return jsonError("Email and password required", 422, "missing_fields");
+  if (!email || !password || email.length > 254 || password.length > 200) return jsonError("Email and password required", 422, "missing_fields");
   if (rateLimited(`admin-enter:${clientIp(req)}:${email}`, 10, 10 * 60 * 1000))
     return jsonError("Too many attempts, wait a bit", 429, "rate_limited");
   const sql = getSql();

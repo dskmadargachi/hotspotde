@@ -29,10 +29,14 @@ export function verifyPassword(password: string, stored: string | null | undefin
 const buckets = new Map<string, { count: number; resetAt: number }>();
 export function rateLimited(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
+  if (buckets.size > 5000) for (const [k, v] of buckets) if (v.resetAt < now) buckets.delete(k);
   const b = buckets.get(key);
   if (!b || b.resetAt < now) { buckets.set(key, { count: 1, resetAt: now + windowMs }); return false; }
   b.count += 1;
   return b.count > limit;
 }
+/** Vercel sets x-real-ip to the true client IP; the first x-forwarded-for
+ *  entry is client-controlled, so use x-real-ip / the last XFF hop. */
 export const clientIp = (req: Request) =>
-  (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+  req.headers.get("x-real-ip")?.trim() ||
+  (req.headers.get("x-forwarded-for") || "").split(",").pop()?.trim() || "unknown";

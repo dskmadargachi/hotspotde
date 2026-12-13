@@ -1,13 +1,13 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { sha256Hex, signGuestJwt, verifyGuestJwt } from "./crypto";
-import { guestSessions, insertGuestSession, isGuestBlocked, livePacks, routerConfig, trialUsedRecently } from "./db";
+import { sha256Hex, signGuestJwt, timingSafeEqual, verifyGuestJwt } from "./crypto";
+import { guestSessions, hostStateForGateway, insertGuestSession, isGuestBlocked, livePacks, routerConfig, trialUsedRecently } from "./db";
 import { writeComplianceLog } from "./logging";
 import {
   computeRhid, decryptFas, drainQueue, gatewayOf, getSession, parseAuthmonGateway,
   putSession, queueApproval, type FasParams,
 } from "./nds";
-import { createAndSendOtp, isOtpRateLimited, normalizeIndianPhone, recordOtpSent, verifyOtp } from "./otp";
+import { createAndSendOtp, isOtpIpRateLimited, isOtpRateLimited, normalizeIndianPhone, recordOtpIpSent, recordOtpSent, verifyOtp } from "./otp";
 import { LEGACY_PACK_LABELS, PACKS, type Env, type SessionRecord } from "./types";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -116,10 +116,9 @@ app.get("/nds/auth", async (c) => {
 
 // --- openNDS authmon polling: router pulls queued approvals ---
 app.post("/nds/auth", async (c) => {
-  if (c.env.AUTHMON_SECRET) {
-    const provided = c.req.header("x-authmon-secret") ?? "";
-    if (provided !== c.env.AUTHMON_SECRET) return c.text("", 401);
-  }
+  // Fail closed: without the secret anyone could drain queued approvals.
+  if (!c.env.AUTHMON_SECRET) return c.text("", 503);
+  if (!timingSafeEqual(c.req.header("x-authmon-secret") ?? "", c.env.AUTHMON_SECRET)) return c.text("", 401);
   const gateway = await parseAuthmonGateway(c.req.raw);
   const lines = await drainQueue(c.env, gateway);
   return c.text(lines.length ? lines.join("\n") + "\n" : "", 200);
@@ -129,10 +128,9 @@ app.post("/nds/auth", async (c) => {
 // Router polls this (e.g. every minute); when `version` changes it applies
 // the new DNS/host config. Auth: same shared secret as authmon when set.
 app.get("/api/router/config", async (c) => {
-  if (c.env.AUTHMON_SECRET) {
-    if ((c.req.header("x-authmon-secret") ?? "") !== c.env.AUTHMON_SECRET)
-      return c.json({ error: "unauthorized" }, 401);
-  }
+  if (!c.env.AUTHMON_SECRET) return c.json({ error: "server_misconfigured" }, 503);
+  if (!timingSafeEqual(c.req.header("x-authmon-secret") ?? "", c.env.AUTHMON_SECRET))
+    return c.json({ error: "unauthorized" }, 401);
   const gateway = c.req.query("gateway") ?? "";
   if (!gateway) return c.json({ error: "gateway_required" }, 400);
   const appliedRaw = Number(c.req.query("appliedVersion"));
@@ -153,6 +151,10 @@ app.post("/api/otp/request", async (c) => {
   const phone = normalizeIndianPhone(body?.phone);
   if (!phone) return c.json({ error: "invalid_phone", message: "Enter a valid 10-digit Indian mobile number." }, 400);
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : null;
+  const otpIp = c.req.header("cf-connecting-ip") ?? "unknown";
+  if (await isOtpIpRateLimited(c.env, otpIp)) {
+    return c.json({ error: "rate_limited", message: "Too many OTP requests. Please wait and try again." }, 429);
+  }
   if (await isOtpRateLimited(c.env, phone)) {
     return c.json({ error: "rate_limited", message: "Too many OTPs. Please wait 1 minute and try again." }, 429);
   }
@@ -160,6 +162,7 @@ app.post("/api/otp/request", async (c) => {
     const { devOtp } = await createAndSendOtp(c.env, phone, sessionId);
     // Only a successful send consumes the 1-minute slot.
     await recordOtpSent(c.env, phone);
+    await recordOtpIpSent(c.env, otpIp);
     return c.json({ ok: true, expiresInSec: 300, ...(devOtp ? { devOtp } : {}) });
   } catch (err) {
     console.error("otp send failed", err);
@@ -239,7 +242,10 @@ app.post("/nds/approve", async (c) => {
   const claims = await verifyGuestJwt(c.env.GUEST_JWT_SECRET, token);
   if (!claims) return c.json({ error: "unauthorized" }, 401);
 
-  if (await isGuestBlocked(c.env, claims.sub).catch(() => false)) {
+  let blocked: boolean;
+  try { blocked = await isGuestBlocked(c.env, claims.sub); }
+  catch { return c.json({ error: "db_error", message: "Please retry in a moment." }, 502); }
+  if (blocked) {
     return c.json({ error: "guest_blocked", message: "This number cannot use Hotspot De." }, 403);
   }
   const body = await c.req.json().catch(() => null) as
@@ -268,7 +274,11 @@ app.post("/nds/approve", async (c) => {
   if (session.phoneHash && session.phoneHash !== claims.sub) {
     return c.json({ error: "session_mismatch", message: "This session belongs to a different login. Reconnect to the Hotspot De Wi-Fi and try again." }, 403);
   }
-  if (pack.id === "trial10" && await trialUsedRecently(c.env, claims.sub).catch(() => false)) {
+  const hostState = await hostStateForGateway(c.env, session.gateway).catch(() => null);
+  if (hostState && (hostState.suspended || !hostState.sharingEnabled)) {
+    return c.json({ error: "host_unavailable", message: "This Wi-Fi is not available right now." }, 403);
+  }
+  if (pack.id === "trial10" && await trialUsedRecently(c.env, claims.sub).catch(() => true)) {
     return c.json({ error: "trial_used", message: "Free trial already used today. Please choose a pack." }, 429);
   }
   if (session.status !== "otp_verified") {

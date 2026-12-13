@@ -40,18 +40,18 @@ export default function SettingsPage() {
             <h2 className="flex items-center gap-2 font-bold"><UserRound size={18} aria-hidden /> {t.account}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-ink/55">{t.mode}</dt>
+                <dt className="text-ink/65">{t.mode}</dt>
                 <dd className="font-semibold">{roleLabel}</dd>
               </div>
               {isStaff ? (
                 <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-ink/55">{t.email}</dt>
+                  <dt className="shrink-0 text-ink/65">{t.email}</dt>
                   <dd className="truncate font-semibold">{email}</dd>
                 </div>
               ) : (
                 <>
-                  <div className="flex justify-between"><dt className="text-ink/55">{t.phone}</dt><dd className="font-semibold">{maskedGuest}</dd></div>
-                  {guestPhone && <div className="flex justify-between"><dt className="text-ink/55">{t.memberSince}</dt><dd className="font-semibold">{t.memberSinceValue}</dd></div>}
+                  <div className="flex justify-between"><dt className="text-ink/65">{t.phone}</dt><dd className="font-semibold">{maskedGuest}</dd></div>
+                  {guestPhone && <div className="flex justify-between"><dt className="text-ink/65">{t.memberSince}</dt><dd className="font-semibold">{t.memberSinceValue}</dd></div>}
                 </>
               )}
             </dl>

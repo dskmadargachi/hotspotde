@@ -38,7 +38,7 @@ type State =
 /** Real data for the logged-in guest from the worker; never fake figures.
  *  Logged-out visitors get kind "logged-out". */
 export function useGuestSummary(): { state: State; retry: () => void } {
-  const { guestSession } = useRole();
+  const { guestSession, setGuestSession } = useRole();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [nonce, setNonce] = useState(0);
   const retry = useCallback(() => setNonce((n) => n + 1), []);
@@ -48,16 +48,17 @@ export function useGuestSummary(): { state: State; retry: () => void } {
     let cancelled = false;
     setState({ kind: "loading" });
     fetch(`${API_BASE}/api/guest/summary`, {
-      headers: { authorization: `Bearer ${guestSession.token}` },
+      headers: { authorization: `Bearer ${guestSession.token}` }, signal: AbortSignal.timeout(10000),
     })
       .then(async (res) => {
+        if (res.status === 401) { setGuestSession(null); throw new Error("401"); }
         if (!res.ok) throw new Error(String(res.status));
         return (await res.json()) as GuestSummary & { ok: boolean };
       })
       .then((summary) => { if (!cancelled) setState({ kind: "ready", summary }); })
       .catch(() => { if (!cancelled) setState({ kind: "error" }); });
     return () => { cancelled = true; };
-  }, [guestSession, nonce]);
+  }, [guestSession, nonce, setGuestSession]);
 
   return { state, retry };
 }

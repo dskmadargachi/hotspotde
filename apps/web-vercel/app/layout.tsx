@@ -7,7 +7,8 @@ import Header, { Footer } from "@/components/Header";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { RoleProvider } from "@/components/RoleProvider";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
-import ChatWidget from "@/components/ChatWidget";
+import dynamic from "next/dynamic";
+const ChatWidget = dynamic(() => import("@/components/ChatWidget"));
 export const metadata: Metadata = {
   title: "Hotspot De — Community Wi-Fi",
   description: "Affordable community Wi-Fi by your neighbours. 1 GB ₹5, 2 GB ₹10, 30 Mbps. Login with WhatsApp OTP.",
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en"><body className="min-h-dvh font-sans antialiased"><LanguageProvider><RoleProvider><RecoveryRedirect />
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4">
         <Header /><AnnouncementBanner />
-        <main className="flex-1">{children}</main>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-coal focus:px-4 focus:py-2 focus:text-white">Skip to content</a><main id="main" className="flex-1">{children}</main>
         <Footer />
         {/* Spacer so footer links are never covered by the floating
             bottom nav / chatbot on signed-in screens. */}

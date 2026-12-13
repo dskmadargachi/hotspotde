@@ -34,6 +34,7 @@ const str = (v: unknown) => (v == null ? null : String(v));
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
 
 export async function GET(req: Request) {
+  if (rateLimited(`admin-get:${clientIp(req)}`, 120, 10 * 60_000)) return jsonError("Too many requests", 429, "rate_limited");
   const gate = await requireAdmin(req, "overview.view");
   if (gate instanceof Response) return gate;
   const { sql, me } = gate;

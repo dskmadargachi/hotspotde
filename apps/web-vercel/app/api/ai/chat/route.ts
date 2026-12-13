@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getSql, jsonError, resolveHost, verifySupabaseUser } from "@/lib/server";
 import { isAdminEmail } from "@/lib/roles";
 import { verifyAdminMode } from "@/lib/admin-mode";
+import { clientIp } from "@/lib/password";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 
 /** Floating chatbot API — strict data permissions:
@@ -22,7 +23,7 @@ function rateLimited(key: string): boolean {
   const now = Date.now();
   const arr = (hits.get(key) ?? []).filter((t) => now - t < 10 * 60 * 1000);
   arr.push(now); hits.set(key, arr);
-  if (hits.size > 5000) hits.clear();
+  if (hits.size > 5000) { const now2 = Date.now(); for (const [k, v] of hits) if (!v.length || now2 - v[v.length-1] > 10 * 60 * 1000) hits.delete(k); }
   return arr.length > 20;
 }
 
@@ -51,7 +52,7 @@ ${context || "(none — not logged in, or no account data available)"}`;
 async function guestContext(token: string): Promise<string | null> {
   const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
   try {
-    const res = await fetch(`${base}/api/guest/summary`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+    const res = await fetch(`${base}/api/guest/summary`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const s = await res.json() as any;
     const fmt = (b: number | null) => b == null ? "unlimited" : `${(b / 1073741824).toFixed(2)} GB`;
@@ -66,7 +67,7 @@ async function hostContext(user: { id: string; email?: string | null; hostId?: s
   try {
     const hosts = user.hostId
       ? await sql`SELECT id, revenue_share_pct, sharing_enabled, account_status, upi_id FROM hosts WHERE id::text = ${user.hostId} LIMIT 1`
-      : await sql`SELECT id, revenue_share_pct, sharing_enabled, account_status, upi_id FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
+      : await sql`SELECT id, revenue_share_pct, sharing_enabled, account_status, upi_id FROM hosts WHERE supabase_user_id::text = ${user.id} OR (supabase_user_id IS NULL AND lower(email) = lower(${user.email ?? ""})) ORDER BY (supabase_user_id::text = ${user.id}) DESC LIMIT 1`;
     if (!hosts.length) return "Host login verified but no host profile found yet; guide them to finish host setup.";
     const h = hosts[0] as any;
     const earn = await sql`SELECT COALESCE(SUM(host_share_paise) FILTER (WHERE created_at::date = CURRENT_DATE),0) AS today, COALESCE(SUM(host_share_paise) FILTER (WHERE date_trunc('month',created_at) = date_trunc('month',now())),0) AS month, COUNT(*) FILTER (WHERE status IN ('approved','active') AND expires_at > now()) AS guests_now FROM guest_sessions WHERE host_id = ${h.id}`;
@@ -80,7 +81,7 @@ async function hostContext(user: { id: string; email?: string | null; hostId?: s
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid message", 422);
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(req);
 
   // Resolve identity strictly from verified tokens.
   let role = "visitor"; let context = ""; let identity = `ip:${ip}`;
@@ -107,7 +108,7 @@ export async function POST(req: Request) {
       if (ctx) { role = "guest"; context = ctx; identity = `guest:${guestToken.slice(-16)}`; }
     }
   }
-  if (rateLimited(identity) || rateLimited(`ip:${ip}`)) {
+  if (rateLimited(identity) || (identity !== `ip:${ip}` && rateLimited(`ip:${ip}`))) {
     return jsonError("Too many messages. Please wait a few minutes.", 429, "rate_limited");
   }
 
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt(role, context, parsed.data.language) }] },
         contents, generationConfig: { temperature: 0.5, maxOutputTokens: 500 },
-      }),
+      }), signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) { console.error("gemini chat", res.status); return jsonError("Assistant unavailable right now", 502); }
     const data = await res.json();

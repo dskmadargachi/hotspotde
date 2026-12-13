@@ -120,6 +120,7 @@ export default function ChatWidget() {
     setMsgs((m) => (m.some((x) => x.role === "user") ? m : [{ role: "assistant", text: greeting }]));
   }, [greeting]);
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy, open]);
+  useEffect(() => { if (!open) return; const onKey=(e:KeyboardEvent)=>{ if(e.key==="Escape") setOpen(false); }; window.addEventListener("keydown",onKey); document.getElementById("hd-chat-q")?.focus(); return ()=>window.removeEventListener("keydown",onKey); }, [open]);
 
   // Proactive stuck-help: login page dispatches hd-stuck with a friendly
   // explanation when an error occurs; show it once per error, dismissible.
@@ -152,10 +153,11 @@ export default function ChatWidget() {
       const res = await fetch("/api/ai/chat", {
         method: "POST", headers,
         body: JSON.stringify({ message: q, language: lang, page: pathname, history: msgs.slice(-6) }),
+        signal: AbortSignal.timeout(20000),
       });
       const data = await res.json().catch(() => ({}));
       setMsgs((m) => [...m, { role: "assistant", text: data.reply || data.error || s.error }]);
-    } catch { setMsgs((m) => [...m, { role: "assistant", text: s.error }]); }
+    } catch { setInput(q); setMsgs((m) => [...m, { role: "assistant", text: s.error }]); }
     finally { setBusy(false); }
   }
 
@@ -163,11 +165,11 @@ export default function ChatWidget() {
   return (
     <>
       {open && (
-        <button aria-label={s.close} onClick={() => setOpen(false)}
+        <button aria-hidden tabIndex={-1} onClick={() => setOpen(false)}
           className="hd-fade-in fixed inset-0 z-40 cursor-default bg-black/25 backdrop-blur-[6px]" />
       )}
       {open && (
-        <section aria-label={s.title}
+        <section role="dialog" aria-modal="true" aria-label={s.title}
           style={{ transformOrigin: onLeft ? "bottom left" : "bottom right" }}
           className="hd-chat-in fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex h-[min(58dvh,30rem)] max-h-[calc(100dvh-7.5rem)] w-auto max-w-[22rem] flex-col overflow-hidden rounded-[2rem] border border-white/60 bg-white/75 shadow-[0_24px_60px_rgba(23,26,33,0.28)] backdrop-blur-2xl backdrop-saturate-150">
           <header
@@ -183,21 +185,21 @@ export default function ChatWidget() {
               <p className="truncate font-bold leading-tight">{s.title}</p>
               <p className="text-xs text-white/70">{s.online}</p>
             </div>
-            <button aria-label={s.close} onClick={() => setOpen(false)} className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 ring-1 ring-white/25"><X size={18} /></button>
+            <button aria-label={s.close} onClick={() => setOpen(false)} className="hd-tap grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15 ring-1 ring-white/25"><X size={18} /></button>
           </header>
           <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3.5" aria-live="polite">
             {msgs.map((m, i) => (
               <p key={i} className={`hd-pop max-w-[88%] whitespace-pre-wrap rounded-3xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "ml-auto rounded-br-md bg-coal/90 text-white backdrop-blur" : "rounded-bl-md bg-white/85 shadow-sm ring-1 ring-white/60 backdrop-blur"}`}>{m.text}</p>
             ))}
             {busy && (
-              <p className="flex items-center gap-1.5 px-2 text-sm text-ink/50" aria-label={s.thinking}>
+              <p className="flex items-center gap-1.5 px-2 text-sm text-ink/65" aria-label={s.thinking}>
                 {[0, 1, 2].map((i) => <span key={i} aria-hidden className="hd-typing-dot h-1.5 w-1.5 rounded-full bg-ink/50" style={{ animationDelay: `${i * 0.15}s` }} />)}
               </p>
             )}
             {!msgs.some((m) => m.role === "user") && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {quick.map((q) => (
-                  <button key={q} onClick={() => send(q)} className="hd-tap rounded-full bg-white/75 px-3 py-1.5 text-xs font-semibold shadow-sm ring-1 ring-white/70 backdrop-blur">{q}</button>
+                  <button key={q} onClick={() => send(q)} className="hd-tap inline-flex min-h-11 items-center rounded-full bg-white/75 px-3.5 py-2 text-xs font-semibold shadow-sm ring-1 ring-white/70 backdrop-blur">{q}</button>
                 ))}
               </div>
             )}
@@ -206,7 +208,7 @@ export default function ChatWidget() {
             <label className="sr-only" htmlFor="hd-chat-q">{s.placeholder}</label>
             <input id="hd-chat-q" value={input} onChange={(e) => setInput(e.target.value)} placeholder={s.placeholder} autoComplete="off"
               className="min-w-0 flex-1 rounded-full bg-white/85 px-4 py-2.5 text-base outline-none ring-accent/40 backdrop-blur focus:ring-2 sm:text-sm" />
-            <button disabled={busy} aria-label={s.send} className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-coal text-white shadow-lg disabled:opacity-50">
+            <button disabled={busy} aria-label={s.send} className="hd-tap grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coal text-white shadow-lg disabled:opacity-50">
               <Send size={16} aria-hidden />
             </button>
           </form>
@@ -217,7 +219,7 @@ export default function ChatWidget() {
         {intro && !open && !stuck && (
           <div className={`hd-pop absolute ${pos && pos.y < 180 ? "top-[calc(100%+0.5rem)]" : "bottom-[calc(100%+0.5rem)]"} w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl backdrop-blur-xl`}>
             <button onClick={() => { dismissIntro(); setOpen(true); }} className="text-left">{s.intro}</button>
-            <button aria-label={s.close} onClick={dismissIntro} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
+            <button aria-label={s.close} onClick={dismissIntro} className="absolute right-2 top-2 text-ink/65"><X size={16} /></button>
           </div>
         )}
         {stuck && !open && (
@@ -227,7 +229,7 @@ export default function ChatWidget() {
             <button onClick={() => { setOpen(true); send(stuck); }} className="mt-2 font-semibold text-accent underline">
               {s.title} →
             </button>
-            <button aria-label={s.close} onClick={() => setStuck(null)} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
+            <button aria-label={s.close} onClick={() => setStuck(null)} className="absolute right-2 top-2 text-ink/65"><X size={16} /></button>
           </div>
         )}
         <button aria-label={s.open} aria-expanded={open}

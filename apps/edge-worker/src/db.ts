@@ -332,3 +332,18 @@ export async function livePacks(env: Env): Promise<Record<string, Pack>> {
     return PACKS;
   }
 }
+
+/** Host state for a gateway, for approve-time enforcement. Null when the
+ *  gateway is unregistered or DB is unconfigured. */
+export async function hostStateForGateway(env: Env, gateway: string):
+  Promise<{ sharingEnabled: boolean; suspended: boolean } | null> {
+  const sql = getSql(env);
+  if (!sql) return null;
+  const rows = (await sql`
+    SELECT h.sharing_enabled, h.account_status
+    FROM routers r LEFT JOIN hosts h ON h.id = r.host_id
+    WHERE r.gateway_id = ${gateway} LIMIT 1`) as Record<string, unknown>[];
+  if (!rows.length) return null;
+  return { sharingEnabled: rows[0].sharing_enabled !== false,
+           suspended: rows[0].account_status === "suspended" };
+}

@@ -13,7 +13,7 @@ export async function supabaseSignInPassword(email: string, password: string): P
   if (!url || !key) return { ok: false, code: "unavailable" };
   try {
     const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-      method: "POST",
+      method: "POST", signal: AbortSignal.timeout(10000),
       headers: { apikey: key, "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
@@ -37,7 +37,7 @@ export async function supabaseRecover(email: string, redirectTo: string): Promis
   if (!url || !key) return false;
   try {
     const res = await fetch(`${url}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
-      method: "POST",
+      method: "POST", signal: AbortSignal.timeout(10000),
       headers: { apikey: key, "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });

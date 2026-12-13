@@ -75,11 +75,11 @@ function StatusPill({ status }: { status: string | null }) {
   );
 }
 
-const thCls = "whitespace-nowrap px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-ink/45";
+const thCls = "whitespace-nowrap px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-ink/65";
 const tdCls = "whitespace-nowrap px-3 py-2.5 text-sm";
-const inputCls = "w-20 rounded-full bg-ink/5 px-3 py-1.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-coal/20";
-const smallBtnCls = "rounded-full bg-coal px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-black disabled:opacity-50";
-const ghostBtnCls = "rounded-full bg-ink/5 px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-ink/10 disabled:opacity-50";
+const inputCls = "min-h-11 w-24 rounded-full bg-ink/5 px-3 py-2 text-base font-semibold outline-none focus:ring-2 focus:ring-coal/20";
+const smallBtnCls = "inline-flex min-h-11 items-center rounded-full bg-coal px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-black disabled:opacity-50";
+const ghostBtnCls = "inline-flex min-h-11 items-center rounded-full bg-ink/5 px-4 py-2 text-[13px] font-semibold text-ink transition hover:bg-ink/10 disabled:opacity-50";
 
 export default function AdminPage() {
   const { t } = useLang();
@@ -157,15 +157,20 @@ export default function AdminPage() {
   function exitAdmin() { setData(null); void exitAdminMode(); }
 
   const act = useCallback(async (key: string, body: Record<string, unknown>, doneMsg: string) => {
+    if (busy) return;
+    const destructive = ["block_guest","terminate_session","router_command","suspend_host","mark_payout_paid","set_role","suspend_admin"].includes(String(body.action));
+    if (destructive && !window.confirm("Are you sure? This action takes effect immediately.")) return;
+    setBusy(key);
     const t = await token();
-    if (!t || !adminMode) { setAdminMode(null); setState("gate"); return; }
-    setBusy(key); setNotice(null);
+    if (!t || !adminMode) { setBusy(null); setAdminMode(null); setState("gate"); return; }
+    setNotice(null);
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
         headers: { Authorization: `Bearer ${t}`, "x-admin-token": adminMode.token, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      if (res.status === 401) { setAdminMode(null); setState("gate"); return; }
       if (!res.ok) {
         const j = (await res.json().catch(() => ({}))) as { error?: string };
         setNotice(j.error ?? "Action failed. Please retry.");
@@ -176,7 +181,7 @@ export default function AdminPage() {
       await load();
     } catch { setNotice("Network error. Please retry."); }
     finally { setBusy(null); }
-  }, [token, load, adminMode, setAdminMode]);
+  }, [token, load, adminMode, setAdminMode, busy]);
 
   if (state === "loading") {
     return (<div className="space-y-4 pt-2" aria-busy="true" aria-label="Loading admin panel">
@@ -244,20 +249,20 @@ export default function AdminPage() {
         right={
           <button type="button" aria-label="Refresh" disabled={refreshing}
             onClick={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
-            className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-soft disabled:opacity-50">
+            className="hd-tap grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white shadow-soft disabled:opacity-50">
             <RefreshCw size={17} aria-hidden className={refreshing ? "hd-spin" : ""} />
           </button>
         }
       />
-      <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-ink/50">
+      <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-ink/65">
         <ShieldCheck size={14} className="text-accent" aria-hidden /> {t.adminMode} · {data.me.name ?? data.adminEmail} · {data.me.role.replace('_', ' ')}
-        <button type="button" onClick={exitAdmin} className="ml-auto rounded-full bg-ink/5 px-3 py-1.5 text-xs font-bold text-ink">{t.exitAdminMode}</button>
+        <button type="button" onClick={exitAdmin} className="ml-auto inline-flex min-h-11 items-center rounded-full bg-ink/5 px-3.5 py-2 text-xs font-bold text-ink">{t.exitAdminMode}</button>
       </p>
       {notice && <Banner tone="success" className="!rounded-2xl !px-4 !py-2.5">{notice}</Banner>}
       <div className="flex gap-1.5 overflow-x-auto rounded-full bg-white p-1.5 shadow-soft" role="tablist" aria-label="Admin sections">
         {([["overview", "Overview"], ["users", "Users"], ["roles", "Roles & admins"], ["dns", "DNS filter"], ["settings", "Settings"], ["audit", "Audit log"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={`flex-1 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition ${tab === key ? "bg-coal text-white" : "text-ink/60 hover:bg-ink/5"}`}>
+            className={`min-h-11 flex-1 whitespace-nowrap rounded-full px-3 py-2.5 text-[13px] font-semibold transition ${tab === key ? "bg-coal text-white" : "text-ink/60 hover:bg-ink/5"}`}>
             {label}
           </button>
         ))}
@@ -266,7 +271,7 @@ export default function AdminPage() {
         <>
         <Card>
           <h2 className="text-lg font-bold tracking-tight">Users</h2>
-          <p className="mt-1 text-sm text-ink/55">
+          <p className="mt-1 text-sm text-ink/65">
             {canDo("users.view_full")
               ? "Super admin view: full host details. Guest numbers are never stored raw (hash only), so guests stay anonymised."
               : "Masked view for your role. Full details are visible to super admin only."}
@@ -280,7 +285,7 @@ export default function AdminPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{h.name ?? "Host"}</span>
                   <StatusPill status={h.accountStatus} />
-                  <span className="text-ink/55">{h.email ?? ""} · {h.phone ?? ""}{h.upiId ? ` · ${h.upiId}` : ""}</span>
+                  <span className="text-ink/65">{h.email ?? ""} · {h.phone ?? ""}{h.upiId ? ` · ${h.upiId}` : ""}</span>
                   <button type="button" className={`${ghostBtnCls} ml-auto`}
                     onClick={() => setSelectedHost(selectedHost?.id === h.id ? null : h)}>
                     {selectedHost?.id === h.id ? "Close" : "Details"}</button>
@@ -304,7 +309,7 @@ export default function AdminPage() {
                         <button type="button" className={ghostBtnCls} disabled={busy === `reset-${h.id}`}
                           onClick={() => act(`reset-${h.id}`, { action: "reset_host_password", hostId: h.id, tempPassword: tempPw }, "Password reset done.")}>
                           Reset password</button>
-                        <span className="text-xs text-ink/50">Blank = email reset link to host.</span>
+                        <span className="text-xs text-ink/65">Blank = email reset link to host.</span>
                       </span>)}
                     {canDo("users.suspend") && (
                       <span className="flex gap-2">
@@ -326,12 +331,12 @@ export default function AdminPage() {
               <li key={g.guestRef} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
                 <span className="font-mono text-xs">{g.guestRef}</span>
                 {g.flagged && <StatusPill status="flagged" />}
-                <span className="text-ink/55">{g.sessions} sessions · spent {inr(g.spentPaise)} · last {fmtDateTime(g.lastSeenAt)}</span>
+                <span className="text-ink/65">{g.sessions} sessions · spent {inr(g.spentPaise)} · last {fmtDateTime(g.lastSeenAt)}</span>
               </li>
             ))}
-            {data.guests.length === 0 && <li className="py-3 text-sm text-ink/50">No guests yet.</li>}
+            {data.guests.length === 0 && <li className="py-3 text-sm text-ink/65">No guests yet.</li>}
           </ul>
-          <p className="mt-2 text-xs text-ink/50">Terminate / flag / block a guest from Recent guest sessions on Overview.</p>
+          <p className="mt-2 text-xs text-ink/65">Terminate / flag / block a guest from Recent guest sessions on Overview.</p>
         </Card>
         </>
       )}
@@ -345,7 +350,7 @@ export default function AdminPage() {
               : <span className="grid h-12 w-12 place-items-center rounded-full bg-coal font-bold text-white">
                   {(profile.name || data.adminEmail).slice(0, 1).toUpperCase()}</span>}
             <div className="text-sm"><p className="font-semibold">{profile.name || data.adminEmail}</p>
-              <p className="capitalize text-ink/55">{data.me.role.replace("_", " ")} · {data.adminEmail}</p></div>
+              <p className="capitalize text-ink/65">{data.me.role.replace("_", " ")} · {data.adminEmail}</p></div>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-semibold">Name
@@ -372,11 +377,11 @@ export default function AdminPage() {
           <button type="button" className={`${ghostBtnCls} mt-3`} disabled={busy === "chpw"}
             onClick={() => act("chpw", { action: "change_own_password", currentPassword: pw.current, newPassword: pw.next }, "Password changed.")}>
             Change my password</button>
-          <p className="mt-3 text-xs text-ink/50">Your activity is in the Audit log tab{canDo("audit.view_all") ? " (super admin sees everyone)" : " (your actions only)"}.</p>
+          <p className="mt-3 text-xs text-ink/65">Your activity is in the Audit log tab{canDo("audit.view_all") ? " (super admin sees everyone)" : " (your actions only)"}.</p>
         </Card>
         <Card>
           <h2 className="text-lg font-bold tracking-tight">Admins & roles</h2>
-          <p className="mt-1 text-sm text-ink/55">Super admin: everything. Admin: hosts/guests/routers/payouts/DNS, masked details. Support: view + terminate/flag sessions.</p>
+          <p className="mt-1 text-sm text-ink/65">Super admin: everything. Admin: hosts/guests/routers/payouts/DNS, masked details. Support: view + terminate/flag sessions.</p>
           <ul className="mt-3 divide-y divide-ink/5">
             {data.admins.map((a) => (
               <li key={a.email} className="flex flex-wrap items-center gap-2 py-3 text-sm">
@@ -384,7 +389,7 @@ export default function AdminPage() {
                   ? <img src={a.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
                   : <span className="grid h-9 w-9 place-items-center rounded-full bg-ink/10 font-bold">{(a.name || a.email).slice(0, 1).toUpperCase()}</span>}
                 <span><span className="font-semibold">{a.name ?? a.email}</span>
-                  <span className="block text-xs text-ink/50">{a.email} · last login {fmtDateTime(a.lastLoginAt)}</span></span>
+                  <span className="block text-xs text-ink/65">{a.email} · last login {fmtDateTime(a.lastLoginAt)}</span></span>
                 <StatusPill status={a.status} />
                 {canDo("roles.manage") ? (
                   <span className="ml-auto flex flex-wrap gap-1.5">
@@ -401,7 +406,7 @@ export default function AdminPage() {
                       : <button type="button" className={ghostBtnCls} disabled={busy === `ast-${a.email}`}
                           onClick={() => act(`ast-${a.email}`, { action: "admin_status", email: a.email, status: "active" }, "Admin unsuspended.")}>Unsuspend</button>}
                   </span>
-                ) : <span className="ml-auto text-xs font-semibold capitalize text-ink/55">{a.role.replace("_", " ")}</span>}
+                ) : <span className="ml-auto text-xs font-semibold capitalize text-ink/65">{a.role.replace("_", " ")}</span>}
               </li>
             ))}
           </ul>
@@ -449,7 +454,7 @@ export default function AdminPage() {
       {tab === "dns" && dnsDraft && (
         <Card>
           <h2 className="text-lg font-bold tracking-tight">DNS filtering</h2>
-          <p className="mt-1 text-sm text-ink/55">
+          <p className="mt-1 text-sm text-ink/65">
             Config version {data.config.version}
             {data.config.updatedAt ? ` · updated ${fmtDateTime(data.config.updatedAt)}` : ""}
             {data.config.updatedBy ? ` by ${data.config.updatedBy}` : ""}.
@@ -462,7 +467,7 @@ export default function AdminPage() {
                 <span className="font-semibold">{label}</span>
                 <button type="button" role="switch" aria-checked={dnsDraft[key]} aria-label={label}
                   onClick={() => setDnsDraft({ ...dnsDraft, [key]: !dnsDraft[key] })}
-                  className={`relative h-7 w-12 rounded-full transition ${dnsDraft[key] ? "bg-accent" : "bg-ink/15"}`}>
+                  className={`relative h-7 w-12 rounded-full transition before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] ${dnsDraft[key] ? "bg-accent" : "bg-ink/15"}`}>
                   <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${dnsDraft[key] ? "left-6" : "left-1"}`} />
                 </button>
               </div>
@@ -480,7 +485,7 @@ export default function AdminPage() {
             onClick={() => act("dns", { action: "save_dns", dns: dnsDraft }, "DNS config saved. Routers apply it on next check-in.")}>
             Save DNS config
           </button>
-          <p className="mt-3 text-xs text-ink/50">
+          <p className="mt-3 text-xs text-ink/65">
             Applied on routers: {data.routers.length === 0 ? "no routers yet" :
               data.routers.map((r) => `${r.name ?? "router"}: v${r.configVersion ?? "—"}`).join(" · ")}
           </p>
@@ -489,7 +494,7 @@ export default function AdminPage() {
       {tab === "settings" && globalDraft && (
         <Card>
           <h2 className="text-lg font-bold tracking-tight">Global settings</h2>
-          <p className="mt-1 text-sm text-ink/55">Defaults for new hosts and the portal. Config version {data.config.version}.</p>
+          <p className="mt-1 text-sm text-ink/65">Defaults for new hosts and the portal. Config version {data.config.version}.</p>
           <div className="mt-4 grid grid-cols-3 gap-3">
             <label className="text-sm font-semibold">Host share %
               <input type="number" min={0} max={100} className={`${inputCls} mt-1.5 !w-full`}
@@ -508,7 +513,7 @@ export default function AdminPage() {
             <span className="font-semibold">Maintenance mode</span>
             <button type="button" role="switch" aria-checked={globalDraft.maintenance} aria-label="Maintenance mode"
               onClick={() => setGlobalDraft({ ...globalDraft, maintenance: !globalDraft.maintenance })}
-              className={`relative h-7 w-12 rounded-full transition ${globalDraft.maintenance ? "bg-amber-500" : "bg-ink/15"}`}>
+              className={`relative h-7 w-12 rounded-full transition before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] ${globalDraft.maintenance ? "bg-amber-500" : "bg-ink/15"}`}>
               <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${globalDraft.maintenance ? "left-6" : "left-1"}`} />
             </button>
           </div>
@@ -520,7 +525,7 @@ export default function AdminPage() {
           {canDo("packs.edit") && packsDraft && (
             <div className="mt-6">
               <h3 className="font-bold">Pack prices</h3>
-              <p className="mt-1 text-xs text-ink/50">Super admin only. Saved to platform config (versioned).</p>
+              <p className="mt-1 text-xs text-ink/65">Super admin only. Saved to platform config (versioned).</p>
               <div className="mt-3 space-y-2">
                 {packsDraft.map((pk, i) => (
                   <div key={pk.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -553,10 +558,10 @@ export default function AdminPage() {
             {data.audit.map((a, i) => (
               <li key={i} className="py-2.5 text-sm">
                 <span className="font-semibold">{a.action}</span>
-                <span className="text-ink/55"> · {a.adminEmail} · {fmtDateTime(a.createdAt)}</span>
+                <span className="text-ink/65"> · {a.adminEmail} · {fmtDateTime(a.createdAt)}</span>
               </li>
             ))}
-            {data.audit.length === 0 && <li className="py-3 text-sm text-ink/50">No admin actions yet.</li>}
+            {data.audit.length === 0 && <li className="py-3 text-sm text-ink/65">No admin actions yet.</li>}
           </ul>
         </Card>
       )}
@@ -575,8 +580,8 @@ export default function AdminPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {statCards.map(({ icon: Icon, label, value }) => (
           <div key={label} className="hd-card-hover rounded-3xl bg-white p-4 shadow-soft">
-            <Icon size={18} className="text-ink/40" aria-hidden />
-            <p className="mt-2 text-xs font-medium text-ink/50">{label}</p>
+            <Icon size={18} className="text-ink/65" aria-hidden />
+            <p className="mt-2 text-xs font-medium text-ink/65">{label}</p>
             <p className="mt-0.5 text-lg font-bold tracking-tight">{value}</p>
           </div>
         ))}
@@ -601,7 +606,7 @@ export default function AdminPage() {
                 <tr key={h.id} className="border-t border-ink/5">
                   <td className={tdCls}>
                     <span className="font-semibold">{h.name ?? "—"}</span>
-                    <span className="block text-xs text-ink/50">{h.email ?? ""}{h.upiId ? ` · ${h.upiId}` : ""}</span>
+                    <span className="block text-xs text-ink/65">{h.email ?? ""}{h.upiId ? ` · ${h.upiId}` : ""}</span>
                   </td>
                   <td className={tdCls}>{h.phone ?? "—"}</td>
                   <td className={tdCls}>
@@ -630,7 +635,7 @@ export default function AdminPage() {
                       onClick={() => act(`share-toggle-${h.id}`,
                         { action: "toggle_sharing", hostId: h.id, sharingEnabled: !h.sharingEnabled },
                         h.sharingEnabled ? "Sharing turned off." : "Sharing turned on.")}
-                      className={`relative h-7 w-12 rounded-full transition disabled:opacity-50 ${h.sharingEnabled ? "bg-accent" : "bg-ink/15"}`}>
+                      className={`relative h-7 w-12 rounded-full transition before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] disabled:opacity-50 ${h.sharingEnabled ? "bg-accent" : "bg-ink/15"}`}>
                       <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${h.sharingEnabled ? "left-6" : "left-1"}`} />
                     </button>
                   </td>
@@ -650,7 +655,7 @@ export default function AdminPage() {
                 </tr>
               ))}
               {data.hosts.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={7}>No hosts yet.</td></tr>
+                <tr><td className={`${tdCls} text-ink/65`} colSpan={7}>No hosts yet.</td></tr>
               )}
             </tbody>
           </table>
@@ -676,14 +681,14 @@ export default function AdminPage() {
                         : <WifiOff size={15} className="text-ink/35" aria-hidden />}
                       {r.name ?? "—"}
                     </span>
-                    <span className="block text-xs text-ink/50">{r.gatewayId ?? ""}{r.firmware ? ` · ${r.firmware}` : ""}</span>
+                    <span className="block text-xs text-ink/65">{r.gatewayId ?? ""}{r.firmware ? ` · ${r.firmware}` : ""}</span>
                   </td>
                   <td className={tdCls}>{r.hostName ?? "—"}</td>
                   <td className={tdCls}><StatusPill status={r.status} /></td>
                   <td className={tdCls}>{fmtDateTime(r.lastSeenAt)}</td>
                   <td className={tdCls}>{[r.ssid, r.location].filter(Boolean).join(" · ") || "—"}</td>
                   <td className={tdCls}>{r.configVersion ? `v${r.configVersion}` : "not applied yet"}
-                    {r.configAppliedAt && <span className="block text-xs text-ink/50">{fmtDateTime(r.configAppliedAt)}</span>}</td>
+                    {r.configAppliedAt && <span className="block text-xs text-ink/65">{fmtDateTime(r.configAppliedAt)}</span>}</td>
                   <td className={tdCls}><span className="flex gap-1.5">
                     <button type="button" className={ghostBtnCls} disabled={busy === `cmd-${r.id}`}
                       onClick={() => act(`cmd-${r.id}`, { action: "router_command", routerId: r.id, command: "config_refresh" }, "Config refresh queued — router applies it on next check-in.")}>Refresh config</button>
@@ -693,7 +698,7 @@ export default function AdminPage() {
                 </tr>
               ))}
               {data.routers.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={7}>No routers registered yet. Commands queue here and apply at router check-in.</td></tr>
+                <tr><td className={`${tdCls} text-ink/65`} colSpan={7}>No routers registered yet. Commands queue here and apply at router check-in.</td></tr>
               )}
             </tbody>
           </table>
@@ -734,7 +739,7 @@ export default function AdminPage() {
                 </tr>
               ))}
               {data.sessions.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={9}>No guest sessions yet.</td></tr>
+                <tr><td className={`${tdCls} text-ink/65`} colSpan={9}>No guest sessions yet.</td></tr>
               )}
             </tbody>
           </table>
@@ -748,7 +753,7 @@ export default function AdminPage() {
             {data.blocked.map((b) => (
               <li key={b.guestRef} className="flex items-center justify-between py-2.5 text-sm">
                 <span><span className="font-mono text-xs">{b.guestRef}</span>
-                  <span className="block text-xs text-ink/50">{b.reason ?? ""} · {fmtDateTime(b.createdAt)}</span></span>
+                  <span className="block text-xs text-ink/65">{b.reason ?? ""} · {fmtDateTime(b.createdAt)}</span></span>
                 <button type="button" className={ghostBtnCls} disabled={busy === `unblock-${b.guestRef}`}
                   onClick={() => act(`unblock-${b.guestRef}`, { action: "unblock_guest", guestRef: b.guestRef }, "Guest unblocked.")}>Unblock</button>
               </li>
@@ -759,12 +764,12 @@ export default function AdminPage() {
       {data.commands.length > 0 && (
         <Card>
           <h2 className="text-lg font-bold tracking-tight">Router commands</h2>
-          <p className="mt-1 text-xs text-ink/50">Queued commands apply when the router next checks in.</p>
+          <p className="mt-1 text-xs text-ink/65">Queued commands apply when the router next checks in.</p>
           <ul className="mt-2 divide-y divide-ink/5">
             {data.commands.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2.5 text-sm">
                 <span className="font-semibold capitalize">{(c.command ?? "").replace("_", " ")}</span>
-                <span className="text-ink/55">{c.routerName ?? ""} · {fmtDateTime(c.createdAt)}</span>
+                <span className="text-ink/65">{c.routerName ?? ""} · {fmtDateTime(c.createdAt)}</span>
                 <StatusPill status={c.status} />
               </li>
             ))}
@@ -790,7 +795,7 @@ export default function AdminPage() {
                   <td className={tdCls}>{inr(p.hostSharePaise)}</td>
                   <td className={tdCls}>
                     {p.upiId ?? "—"}
-                    {p.upiRef && <span className="block text-xs text-ink/50">Ref: {p.upiRef}</span>}
+                    {p.upiRef && <span className="block text-xs text-ink/65">Ref: {p.upiRef}</span>}
                   </td>
                   <td className={tdCls}><StatusPill status={p.status} /></td>
                   <td className={tdCls}>
@@ -822,7 +827,7 @@ export default function AdminPage() {
                 </tr>
               ))}
               {data.payouts.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={7}>No payouts yet.</td></tr>
+                <tr><td className={`${tdCls} text-ink/65`} colSpan={7}>No payouts yet.</td></tr>
               )}
             </tbody>
           </table>
