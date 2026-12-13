@@ -1,3 +1,4 @@
+// Env refresh 2026-12-13: redeploy to pick up corrected DATABASE_URL.
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RecoveryRedirect from "@/components/RecoveryRedirect";
