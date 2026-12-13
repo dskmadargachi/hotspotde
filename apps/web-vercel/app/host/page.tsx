@@ -44,10 +44,10 @@ export default function HostPage() {
       // summary fails must not be shown fake earnings as if they were real.
       const supabase = getSupabase();
       const session = supabase ? (await supabase.auth.getSession()).data.session : null;
-      if (session) setError("Dashboard data load hocche na. Internet check kore page-ta refresh koro.");
+      if (session) setError(t.dashboardLoadError);
       else setSummary(DEMO_SUMMARY);
     }
-  }, []);
+  }, [t.dashboardLoadError]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -72,18 +72,18 @@ export default function HostPage() {
     if (error) {
       const m = error.message.toLowerCase();
       setError(m.includes("invalid login") || m.includes("invalid credentials")
-        ? "Email ba password bhul. Abar check kore dao, ba niche theke password reset koro."
+        ? t.invalidCredentials
         : m.includes("email not confirmed")
-          ? "Email-ta ekhono confirm kora hoyni. Inbox-er confirmation link-ta kholo."
+          ? t.emailNotConfirmed
           : m.includes("rate") || m.includes("too many")
-            ? "Onekbar try hoyeche. Kichukkhon opekkha kore abar try koro."
-            : "Login hocche na. Internet check kore abar try koro.");
+            ? t.tooManyTries
+            : t.loginFailed);
     }
     setBusy(false);
   }
   async function forgotPassword() {
     setError(""); setNotice("");
-    if (!email.trim()) { setError("Age upore tomar email-ta dao, tarpor password reset chap dao."); return; }
+    if (!email.trim()) { setError(t.enterEmailFirst); return; }
     const supabase = getSupabase();
     if (!supabase) { setError(t.supabaseNotConfigured); return; }
     setBusy(true);
@@ -91,8 +91,8 @@ export default function HostPage() {
       redirectTo: `${window.location.origin}/host/reset`,
     });
     setBusy(false);
-    if (error) setError("Reset link pathano jacche na. Kichukkhon por abar try koro.");
-    else setNotice("Password reset link email-e pathiye diyechi. Inbox (spam folder-o) check koro.");
+    if (error) setError(t.resetLinkFailed);
+    else setNotice(t.resetLinkSent);
   }
   async function saveSettings(next: Summary["settings"]) {
     setSummary((s) => (s ? { ...s, settings: next } : s)); setNotice("");
@@ -143,7 +143,7 @@ export default function HostPage() {
             <p className="mt-4 text-center text-sm">
               <button type="button" disabled={busy} onClick={forgotPassword}
                 className="font-semibold text-ink/70 underline disabled:opacity-40">
-                Password bhule gecho? Reset link pathao
+                {t.forgotPassword}
               </button>
             </p>
           </form>

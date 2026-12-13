@@ -4,24 +4,24 @@ import { getSupabase } from "@/lib/supabase";
 import { CheckCircle2, Mail } from "lucide-react";
 import { Card, Eyebrow, PillButton, PillLink } from "@/components/ui";
 import { useLang } from "@/components/LanguageProvider";
-import { fmt } from "@/lib/i18n";
+import { fmt, type Dict } from "@/lib/i18n";
 
 type Phase = "checking" | "ready" | "no-session" | "done";
 
 /** Friendly text for Supabase auth errors — never show raw messages. */
-function friendlyAuthError(message: string): string {
+function friendlyAuthError(message: string, t: Dict): string {
   const m = message.toLowerCase();
   if (m.includes("expired") || m.includes("invalid") && m.includes("link"))
-    return "Reset link-ta expired ba invalid. Niche email diye notun link pathao.";
+    return t.resetLinkExpired;
   if (m.includes("session"))
-    return "Reset session pawa jacche na. Email-er link theke abar kholo, ba notun link pathao.";
+    return t.resetSessionMissing;
   if (m.includes("password") && (m.includes("weak") || m.includes("short") || m.includes("least")))
-    return "Password aro shokto dao — kompokkhe 8 character, number/letter mishiye.";
+    return t.passwordWeak;
   if (m.includes("rate") || m.includes("too many"))
-    return "Onekbar try hoyeche. Kichukkhon opekkha kore abar try koro.";
+    return t.tooManyTries;
   if (m.includes("same") && m.includes("password"))
-    return "Notun password purono-tar motoi hoyeche. Alada password dao.";
-  return "Kichu ekta bhul hoyeche. Abar try koro.";
+    return t.passwordSame;
+  return t.errorGeneric;
 }
 
 export default function ResetPasswordPage() {
@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
       const linkError = hash.get("error_description") || query.get("error_description")
         || hash.get("error") || query.get("error");
       if (linkError) {
-        if (!cancelled) { setError(friendlyAuthError(linkError)); setPhase("no-session"); }
+        if (!cancelled) { setError(friendlyAuthError(linkError, t)); setPhase("no-session"); }
         return;
       }
       try {
@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(friendlyAuthError(err instanceof Error ? err.message : ""));
+          setError(friendlyAuthError(err instanceof Error ? err.message : "", t));
           setPhase("no-session");
         }
         return;
@@ -86,6 +86,7 @@ export default function ResetPasswordPage() {
       if (session) { setEmail(session.user.email ?? null); setPhase((p) => (p === "done" ? p : "ready")); }
     });
     return () => { cancelled = true; sub.subscription.unsubscribe(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function resend(e: React.FormEvent) {
@@ -97,8 +98,8 @@ export default function ResetPasswordPage() {
       redirectTo: `${window.location.origin}/host/reset`,
     });
     setBusy(false);
-    if (error) setError(friendlyAuthError(error.message));
-    else setNotice("Reset link email-e pathiye diyechi. Inbox (spam folder-o) check kore link-ta kholo.");
+    if (error) setError(friendlyAuthError(error.message, t));
+    else setNotice(t.resetLinkSentOpen);
   }
 
   async function submit(e: React.FormEvent) {
@@ -111,12 +112,12 @@ export default function ResetPasswordPage() {
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData.session) {
       setBusy(false); setPhase("no-session");
-      setError("Reset session pawa jacche na. Email-er link theke abar kholo, ba notun link pathao.");
+      setError(t.resetSessionMissing);
       return;
     }
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
-    if (error) setError(friendlyAuthError(error.message)); else setPhase("done");
+    if (error) setError(friendlyAuthError(error.message, t)); else setPhase("done");
   }
 
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3.5 outline-none ring-accent/40 focus:ring-2";
@@ -133,13 +134,12 @@ export default function ResetPasswordPage() {
           <PillLink href="/host" className="mt-4">{t.goHostDashboard}</PillLink>
         </Card>
       ) : phase === "checking" ? (
-        <Card><p className="text-sm text-ink/55">Reset link check hocche…</p></Card>
+        <Card><p className="text-sm text-ink/55">{t.resetChecking}</p></Card>
       ) : phase === "no-session" ? (
         <Card>
           <form onSubmit={resend}>
             <p className="text-sm leading-relaxed text-ink/55">
-              Ei page-ta email-er reset link theke khullei password bosano jay.
-              Link na thakle ba expired hole, email dao — notun link pathiye dichhi.
+              {t.resetNoSessionHint}
             </p>
             {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
             {notice && <p aria-live="polite" className="mt-3 rounded-2xl bg-leaf-50 p-3 text-sm font-medium text-leaf-700">{notice}</p>}
@@ -147,7 +147,7 @@ export default function ResetPasswordPage() {
             <input id="resend-email" type="email" required autoComplete="email" value={resendEmail}
               onChange={(e) => setResendEmail(e.target.value)} className={inputCls} />
             <PillButton disabled={busy} className="mt-5">
-              <Mail size={16} aria-hidden /> {busy ? "Pathano hocche…" : "Reset link pathao"}
+              <Mail size={16} aria-hidden /> {busy ? t.sendingResetLink : t.sendResetLink}
             </PillButton>
           </form>
         </Card>
