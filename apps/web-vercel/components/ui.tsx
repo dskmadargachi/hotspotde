@@ -7,8 +7,8 @@ export function Eyebrow({ children, dark = false }: { children: ReactNode; dark?
   return <p className={`text-[11px] font-bold uppercase tracking-[0.14em] ${dark ? "text-white/50" : "text-ink/45"}`}>{children}</p>;
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`hd-card-hover rounded-3xl bg-white p-5 shadow-card ${className}`}>{children}</section>;
+export function Card({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
+  return <section id={id} className={`hd-card-hover scroll-mt-24 rounded-3xl bg-white p-5 shadow-card ${className}`}>{children}</section>;
 }
 
 export function DarkCard({ children, className = "" }: { children: ReactNode; className?: string }) {

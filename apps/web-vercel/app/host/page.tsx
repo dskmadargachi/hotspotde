@@ -213,7 +213,7 @@ export default function HostPage() {
             </Card>
           </div></Reveal>
 
-          <Card>
+          <Card id="earnings">
             <div className="flex items-start justify-between gap-3">
               <div><h2 className="font-bold">{t.earningsTrend}</h2><p className="mt-0.5 text-xs text-ink/50">{trend.note}</p></div>
               {s.demo && <DemoBadge label={t.demoWord} />}
@@ -229,7 +229,7 @@ export default function HostPage() {
               </div>
               <p className="mt-2 text-center text-xs text-ink/50">{fmt(t.speedLimitPerGuest, { mbps: s.settings.speedLimitMbps })}</p>
             </Card>
-            <Card className="!p-4">
+            <Card id="alerts" className="!p-4">
               <h2 className="group flex items-center gap-1.5 text-sm font-bold"><Bell size={15} aria-hidden className="hd-icon-wiggle" /> {t.alerts}</h2>
               <p className="mt-2.5 text-sm leading-relaxed text-ink/60">
                 {s.routerOnline ? t.alertAllGood : t.alertRouterOffline}
