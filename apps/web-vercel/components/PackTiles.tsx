@@ -1,0 +1,78 @@
+"use client";
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { useLang } from "@/components/LanguageProvider";
+import { PACKS, PACK_SPEED_MBPS, type PackId } from "@/lib/packs";
+
+/**
+ * All 5 packs as compact square tiles, 2 columns on mobile, so the
+ * whole choice fits on one screen. Tapping a tile is the action:
+ * onSelect (login flow → straight to payment for that pack) or a
+ * link (packs page → login/checkout with the pack preselected).
+ */
+export default function PackTiles({
+  selectedId,
+  onSelect,
+  hrefFor,
+  busyId,
+}: {
+  selectedId?: PackId;
+  onSelect?: (id: PackId) => void;
+  hrefFor?: (id: PackId) => string;
+  busyId?: PackId | null;
+}) {
+  const { t } = useLang();
+  return (
+    <div className="grid grid-cols-2 gap-2.5" role={onSelect ? "radiogroup" : undefined} aria-label={t.choosePack}>
+      {PACKS.map((p) => {
+        const selected = selectedId === p.id;
+        const validity = p.id === "trial10" ? t.trialValidity : p.id === "gb10" ? t.useWithin7d : t.useWithin24h;
+        const badge = p.badge === "popular" ? t.mostPopular : p.badge === "bestValue" ? t.bestValue : null;
+        const cls = `hd-tap relative flex aspect-square w-full flex-col justify-between rounded-3xl p-3.5 text-left transition-all duration-300 ${
+          selected
+            ? "bg-coal text-white shadow-card ring-2 ring-leaf-500/70"
+            : "bg-appbg hover:bg-leaf-50"
+        } ${busyId && busyId !== p.id ? "opacity-50" : ""}`;
+        const inner = (
+          <>
+            <span className="flex items-start justify-between gap-1">
+              {badge ? (
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold leading-tight ${selected ? "bg-leaf-500/25 text-leaf-300" : "bg-leaf-50 text-leaf-600"}`}>{badge}</span>
+              ) : <span />}
+              {selected && <Check size={16} strokeWidth={3} aria-hidden className="shrink-0 text-leaf-400" />}
+            </span>
+            <span>
+              <span className="block text-[26px] font-extrabold leading-none tracking-tight">{t[p.labelKey]}</span>
+              <span className={`mt-1 block text-[11px] font-medium leading-snug ${selected ? "text-white/60" : "text-ink/55"}`}>
+                {PACK_SPEED_MBPS} Mbps · {validity}
+              </span>
+            </span>
+            <span className="flex items-end justify-between gap-1">
+              <span className="text-[22px] font-extrabold leading-none tracking-tight">₹{p.priceInr}</span>
+              {p.id === "gb10" && (
+                <span className={`text-[11px] font-semibold line-through ${selected ? "text-white/45" : "text-ink/45"}`}>{t.wasPrice}</span>
+              )}
+            </span>
+          </>
+        );
+        return hrefFor ? (
+          <Link key={p.id} href={hrefFor(p.id)} className={cls} aria-label={`${t[p.labelKey]} · ₹${p.priceInr}`}>
+            {inner}
+          </Link>
+        ) : (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={!!busyId}
+            onClick={() => onSelect?.(p.id)}
+            className={cls}
+          >
+            {inner}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

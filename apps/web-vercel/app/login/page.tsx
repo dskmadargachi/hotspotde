@@ -4,8 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useLang } from "@/components/LanguageProvider";
 import { friendlyCaught, friendlyError } from "@/lib/errors";
 import { PACKS, type PackId } from "@/lib/packs";
-import { CheckCircle2, MessageCircle, Store } from "lucide-react";
+import { CheckCircle2, MessageCircle } from "lucide-react";
 import RoleGate from "@/components/RoleGate";
+import PackTiles from "@/components/PackTiles";
 import { useRole } from "@/components/RoleProvider";
 import { guestTokenClaims, makeGuestSession } from "@/lib/roles";
 import { fmt } from "@/lib/i18n";
@@ -14,7 +15,7 @@ import { Skeleton } from "@/components/motion";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
 const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
-type Step = "phone" | "otp" | "pack" | "done";
+type Step = "phone" | "otp" | "pack" | "pay" | "done";
 
 function LoginInner() {
   const params = useSearchParams();
@@ -25,6 +26,7 @@ function LoginInner() {
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
   const [guestToken, setGuestToken] = useState("");
   const packParam = params.get("pack");
+  const wantsCheckout = params.get("checkout") === "1" && PACKS.some((p) => p.id === packParam);
   const [packId, setPackId] = useState<PackId>(PACKS.some((p) => p.id === packParam) ? (packParam as PackId) : "gb2");
   const [upiId, setUpiId] = useState(""); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [secondsLeft, setSecondsLeft] = useState(0);
@@ -49,11 +51,14 @@ function LoginInner() {
       setPhone(guestSession.phone);
       setGuestToken(guestSession.token);
       const bound = guestTokenClaims(guestSession.token).sessionId;
-      if (!sessionId || !bound || bound === sessionId) setStep("pack");
+      if (!sessionId || !bound || bound === sessionId) {
+        const chosen = PACKS.find((p) => p.id === packParam);
+        setStep(wantsCheckout && chosen && chosen.priceInr > 0 ? "pay" : "pack");
+      }
     } else if (guestPhone) {
       setPhone((prev) => prev || guestPhone);
     }
-  }, [guestSession, guestPhone, sessionId]);
+  }, [guestSession, guestPhone, sessionId, wantsCheckout, packParam]);
 
   const pack = useMemo(() => PACKS.find((p) => p.id === packId)!, [packId]);
   const validPhone = /^[6-9]\d{9}$/.test(phone);
@@ -90,13 +95,14 @@ function LoginInner() {
       // Persist phone + token so navigation/refresh keeps the guest
       // logged in until explicit logout or real token expiry.
       setGuestSession(makeGuestSession(phone, token));
-      setStep("pack");
+      setStep(wantsCheckout && pack.priceInr > 0 ? "pay" : "pack");
     } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
   }
 
-  async function checkout(e: React.FormEvent) {
-    e.preventDefault(); setError("");
+  async function checkout(e?: React.FormEvent, chosenId?: PackId) {
+    e?.preventDefault(); setError("");
+    const pack = PACKS.find((p) => p.id === (chosenId ?? packId))!;
     if (upiId.trim() && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId.trim())) { setError(t.invalidUpi); return; }
     if (!DEMO && !sessionId) { setError(friendlyError("session_not_found", lang)); return; }
     if (!DEMO && !guestToken) { setGuestSession(null); setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
@@ -111,7 +117,7 @@ function LoginInner() {
       else {
         const res = await fetch(`${API}/nds/approve`, { method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${guestToken}` },
-          body: JSON.stringify({ sessionId, packId, paymentRef, upiId: upiId || undefined }) });
+          body: JSON.stringify({ sessionId, packId: pack.id, paymentRef, upiId: upiId || undefined }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "generic");
         if (data.paymentRef) paymentRef = data.paymentRef;
@@ -123,20 +129,32 @@ function LoginInner() {
     finally { setBusy(false); }
   }
 
+  // Tap a pack tile = checkout that pack right away: free trial starts
+  // immediately, paid packs open the payment step. No scrolling to a
+  // separate button.
+  function tapPack(id: PackId) {
+    if (busy) return;
+    setPackId(id); setError("");
+    const chosen = PACKS.find((p) => p.id === id)!;
+    if (chosen.priceInr === 0) void checkout(undefined, id);
+    else setStep("pay");
+  }
+
   const mmss = `${String(Math.floor(secondsLeft / 3600)).padStart(2, "0")}:${String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
   const inputCls = "w-full rounded-2xl bg-appbg px-4 py-3.5 text-lg font-medium tracking-wide outline-none ring-accent/40 focus:ring-2";
 
   return (
     <div className="hd-fade-up space-y-5">
-      <PageHead eyebrow={t.tagline} title={t.welcome} subtitle={t.heroLoginSub} icon={MessageCircle} />
+      {step !== "pack" && step !== "pay" && (
+        <PageHead eyebrow={t.tagline} title={t.welcome} subtitle={t.heroLoginSub} icon={MessageCircle} />
+      )}
       <RoleGate>
-      <Stepper steps={[t.stepNumber, t.stepOtp, t.stepPack, t.stepOnline]} current={step === "phone" ? 0 : step === "otp" ? 1 : step === "pack" ? 2 : 3} />
+      <Stepper steps={[t.stepNumber, t.stepOtp, t.stepPack, t.stepOnline]} current={step === "phone" ? 0 : step === "otp" ? 1 : step === "done" ? 3 : 2} />
       {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
       {!sessionId && !DEMO && step !== "done" && (
-        <Card className="!p-4">
-          <h2 className="font-bold">{t.noWifiTitle}</h2>
-          <p className="mt-1 text-sm leading-relaxed text-ink/60">{t.noWifiText}</p>
-          <a href="/packs" className="mt-2 inline-block text-sm font-bold underline">{t.seePacks}</a>
+        <Card className="!p-3.5">
+          <h2 className="text-sm font-bold">{t.noWifiTitle}</h2>
+          <p className="mt-0.5 text-[13px] leading-snug text-ink/60">{t.noWifiText}</p>
         </Card>
       )}
       {error && <Banner key={error}>{error}</Banner>}
@@ -172,8 +190,9 @@ function LoginInner() {
           </form>
         )}
         {step === "pack" && (
-          <form onSubmit={checkout}>
+          <div>
             <h2 className="text-lg font-bold tracking-tight">{t.choosePack}</h2>
+            <p className="mt-0.5 text-[13px] text-ink/55">{t.tapPack}</p>
             {guestSession && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-ink/55">
                 <span>{fmt(t.loggedInAs, { phone: `+91 ${guestSession.phone.slice(0, 2)}•••••${guestSession.phone.slice(-3)}` })}</span>
@@ -181,26 +200,30 @@ function LoginInner() {
                   onClick={() => { setGuestSession(null); setGuestToken(""); setCode(""); setStep("phone"); }}>{t.changeNumber}</button>
               </p>
             )}
-            <fieldset className="mt-4 space-y-2.5"><legend className="sr-only">{t.choosePack}</legend>
-              {PACKS.map((p) => (
-                <label key={p.id} className={`hd-tap flex cursor-pointer items-center justify-between rounded-3xl p-4 transition-all duration-300 ${packId === p.id ? "scale-[1.015] bg-coal text-white shadow-card ring-2 ring-leaf-500/60" : "bg-appbg hover:bg-leaf-50"}`}>
-                  <span className="flex items-center gap-3">
-                    <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#16a34a]" />
-                    <span><span className="font-bold">{t[p.labelKey]}{p.badge === "popular" ? ` · ${t.mostPopular}` : p.badge === "bestValue" ? ` · ${t.bestValue}` : ""}</span>
-                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t[p.forWhoKey]}</span>
-                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>30 Mbps · {p.id === "trial10" ? t.trialValidity : p.id === "gb10" ? t.useWithin7d : t.useWithin24h} · {t.oneDevice}</span></span>
-                  </span>
-                  <span className="text-xl font-bold tracking-tight">{p.priceInr === 0 ? "₹0" : `₹${p.priceInr}`}</span>
-                </label>
-              ))}
-            </fieldset>
-            {pack.priceInr > 0 && (<>
-              <p className="mt-5 text-sm text-ink/55">{t.upiHint} {t.upiOptionalHint}</p>
-              <label htmlFor="upi" className="mt-2 block text-sm font-semibold">{t.upiId}</label>
-              <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1.5 text-base`} autoComplete="off" />
-            </>)}
-            <PillButton loading={busy} className="mt-5">{busy ? t.processing : pack.priceInr === 0 ? t.startFree : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
+            <div className="mt-3">
+              <PackTiles selectedId={packId} onSelect={tapPack} busyId={busy ? packId : null} />
+            </div>
+            {busy && <p className="mt-3 text-center text-sm font-semibold text-ink/60" aria-live="polite">{t.processing}</p>}
+          </div>
+        )}
+        {step === "pay" && (
+          <form onSubmit={checkout}>
+            <h2 className="text-lg font-bold tracking-tight">{t.paymentTitle}</h2>
+            <div className="mt-3 flex items-center justify-between rounded-3xl bg-coal p-4 text-white">
+              <span>
+                <span className="block text-xl font-extrabold tracking-tight">{t[pack.labelKey]}</span>
+                <span className="block text-xs text-white/60">30 Mbps · {pack.id === "gb10" ? t.useWithin7d : t.useWithin24h} · {t.oneDevice}</span>
+              </span>
+              <span className="text-2xl font-extrabold tracking-tight">₹{pack.priceInr}</span>
+            </div>
+            <p className="mt-4 text-sm text-ink/55">{t.upiHint} {t.upiOptionalHint}</p>
+            <label htmlFor="upi" className="mt-2 block text-sm font-semibold">{t.upiId}</label>
+            <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1.5 text-base`} autoComplete="off" />
+            <PillButton loading={busy} className="mt-5">{busy ? t.processing : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
             <p className="mt-2.5 text-center text-[13px] text-ink/50">{t.afterPay}</p>
+            <p className="mt-3 text-center">
+              <button type="button" className="text-sm font-semibold text-ink/70 underline" onClick={() => { setError(""); setStep("pack"); }}>← {t.backToPacks}</button>
+            </p>
           </form>
         )}
         {step === "done" && (
@@ -218,11 +241,6 @@ function LoginInner() {
       </Card>
       <p className="px-2 text-center text-xs leading-relaxed text-ink/50">{t.terms}{" "}
         <a href="/privacy" className="font-semibold underline">{t.privacy}</a> · <a href="/terms" className="font-semibold underline">{t.termsWord}</a>
-      </p>
-      <p className="text-center">
-        <a href="/host" className="group hd-tap inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-soft">
-          <Store size={15} aria-hidden className="hd-icon-wiggle" /> {t.hostLink.replace(" →", "")}
-        </a>
       </p>
       </RoleGate>
     </div>
