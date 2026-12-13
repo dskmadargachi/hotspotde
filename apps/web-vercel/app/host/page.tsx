@@ -71,7 +71,7 @@ export default function HostPage() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("forgot") === "1")
-      setNotice(t.resetSentGeneric);
+      setNotice(t.forgotHint);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -216,7 +216,7 @@ export default function HostPage() {
       )}
 
       {s?.accountStatus === "suspended" && <Banner>{t.accountSuspended}</Banner>}
-      {signedIn && error && <Banner key={error}>{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</Banner>}
+      {signedIn && error && <Banner key={error}>{error}</Banner>}
 
       {!signedIn && (
         <Card className="mx-auto w-full max-w-md !p-4 sm:!p-5">
@@ -267,7 +267,13 @@ export default function HostPage() {
         </Card>
       )}
 
-      {!signedIn ? null : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
+      {!signedIn ? null : !s && error ? (
+        <Card className="text-center">
+          <p className="text-sm text-ink/60">{t.dashboardLoadError}</p>
+          <button type="button" onClick={() => { setError(""); void loadSummary(); }}
+            className="hd-tap mt-3 rounded-full bg-coal px-5 py-2.5 text-sm font-bold text-white">{t.retry}</button>
+        </Card>
+      ) : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
         <>
           <Reveal><div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
@@ -422,7 +428,7 @@ export default function HostPage() {
             <div className="mb-4 flex items-center gap-3">
               <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><UserRound size={20} /></span>
               <div><h2 className="font-extrabold tracking-tight">{hostName}</h2>
-              <p className="text-xs font-semibold text-leaf-700">{t.kyc}: {t.verified} · {t.upiPayout}</p></div>
+              <p className="text-xs font-semibold text-ink/55">{t.upiPayout} · {s.revenueSharePct ?? 50}% {t.revenueShare}</p></div>
             </div>
             <h2 className="sr-only">{t.profile}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">

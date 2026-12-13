@@ -88,9 +88,8 @@ export async function verifyOtp(env: Env, phone: string, code: string): Promise<
   if (row.attempts >= OTP_MAX_ATTEMPTS) return "too_many_attempts";
   const candidate = await otpHash(env, phone, code);
   if (!timingSafeEqual(candidate, row.code_hash)) {
-    await bumpOtpAttempts(env, phone, row);
-    return row.attempts + 1 >= OTP_MAX_ATTEMPTS ? "too_many_attempts" : "mismatch";
+    const attempts = await bumpOtpAttempts(env, phone, row);
+    return attempts >= OTP_MAX_ATTEMPTS ? "too_many_attempts" : "mismatch";
   }
-  await markOtpUsed(env, phone, row);
-  return "ok";
+  return (await markOtpUsed(env, phone, row)) ? "ok" : "not_found";
 }

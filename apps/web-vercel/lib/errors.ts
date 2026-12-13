@@ -10,9 +10,9 @@ const MESSAGES: Record<string, Record<Lang, string>> = {
     bn: "এখন WhatsApp-এ OTP পাঠানো যাচ্ছে না। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
   },
   rate_limited: {
-    en: "One OTP per minute. Please wait 1 minute and try again.",
-    hi: "एक मिनट में एक OTP। कृपया 1 मिनट रुककर फिर कोशिश करें।",
-    bn: "এক মিনিটে একটি OTP। ১ মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
+    en: "Too many OTP requests. Please wait 1 minute and try again.",
+    hi: "बहुत अधिक OTP अनुरोध। कृपया 1 मिनट रुककर फिर कोशिश करें।",
+    bn: "অনেক বেশি OTP অনুরোধ হয়েছে। ১ মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
   },
   invalid_phone: {
     en: "Enter a valid 10-digit Indian mobile number starting with 6–9.",
@@ -63,6 +63,16 @@ const MESSAGES: Record<string, Record<Lang, string>> = {
     en: "Paid packs need a completed UPI payment first.",
     hi: "पेड पैक के लिए पहले UPI भुगतान पूरा करना होगा।",
     bn: "পেইড প্যাকের জন্য আগে UPI পেমেন্ট সম্পূর্ণ করতে হবে।",
+  },
+  guest_blocked: {
+    en: "This number cannot use Hotspot De. Please contact support.",
+    hi: "यह नंबर Hotspot De का उपयोग नहीं कर सकता। कृपया सहायता से संपर्क करें।",
+    bn: "এই নম্বরটি Hotspot De ব্যবহার করতে পারবে না। সাপোর্টে যোগাযোগ করুন।",
+  },
+  trial_used: {
+    en: "Free trial already used today. Please choose a pack.",
+    hi: "आज का फ्री ट्रायल पहले ही उपयोग हो चुका है। कृपया एक पैक चुनें।",
+    bn: "আজকের ফ্রি ট্রায়াল আগেই ব্যবহার করা হয়েছে। একটি প্যাক বেছে নিন।",
   },
   unauthorized: {
     en: "Your login has expired. Please verify your OTP again.",

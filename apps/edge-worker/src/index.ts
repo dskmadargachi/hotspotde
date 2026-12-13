@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { sha256Hex, signGuestJwt, verifyGuestJwt } from "./crypto";
-import { guestSessions, insertGuestSession, isGuestBlocked, routerConfig } from "./db";
+import { guestSessions, insertGuestSession, isGuestBlocked, livePacks, routerConfig, trialUsedRecently } from "./db";
 import { writeComplianceLog } from "./logging";
 import {
   computeRhid, decryptFas, drainQueue, gatewayOf, getSession, parseAuthmonGateway,
@@ -46,9 +46,9 @@ app.get("/", (c) => c.json({ service: "hotspotde-api", ok: true }));
 app.get("/health", (c) => c.json({ ok: true, service: "hotspotde-api", time: new Date().toISOString() }));
 
 // --- Public pack catalogue: data-based packs, 30 Mbps on all ---
-app.get("/api/packs", (c) => c.json({
+app.get("/api/packs", async (c) => c.json({
   ok: true,
-  packs: Object.values(PACKS).map((p) => ({
+  packs: Object.values(await livePacks(c.env)).map((p) => ({
     id: p.id, label: p.label, priceInr: p.amountInr,
     dataBytes: p.dataBytes, dataGb: p.dataBytes ? p.dataBytes / (1024 ** 3) : null,
     validitySec: p.timeoutSec, speedMbps: Math.round(p.downloadKbps / 1024),
@@ -245,7 +245,8 @@ app.post("/nds/approve", async (c) => {
   const body = await c.req.json().catch(() => null) as
     { sessionId?: unknown; packId?: unknown; paymentRef?: unknown } | null;
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";
-  const pack = typeof body?.packId === "string" ? PACKS[body.packId] : undefined;
+  const catalogue = await livePacks(c.env);
+  const pack = typeof body?.packId === "string" ? catalogue[body.packId] : undefined;
   const paymentRef = typeof body?.paymentRef === "string" ? body.paymentRef : null;
   if (!sessionId || !pack) return c.json({ error: "invalid_request", packs: Object.keys(PACKS) }, 400);
   // The guest token must have been issued for this exact hotspot session —
@@ -263,6 +264,12 @@ app.post("/nds/approve", async (c) => {
     return c.json({ ok: true, packId: session.packId ?? pack.id,
       secondsRemaining: Math.floor((new Date(session.expiresAt).getTime() - Date.now()) / 1000),
       expiresAt: session.expiresAt, alreadyApproved: true });
+  }
+  if (session.phoneHash && session.phoneHash !== claims.sub) {
+    return c.json({ error: "session_mismatch", message: "This session belongs to a different login. Reconnect to the Hotspot De Wi-Fi and try again." }, 403);
+  }
+  if (pack.id === "trial10" && await trialUsedRecently(c.env, claims.sub).catch(() => false)) {
+    return c.json({ error: "trial_used", message: "Free trial already used today. Please choose a pack." }, 429);
   }
   if (session.status !== "otp_verified") {
     return c.json({ error: "session_not_verified", message: "Verify your OTP first, then choose a pack." }, 403);
@@ -366,10 +373,10 @@ app.get("/api/guest/summary", async (c) => {
     const start = now - (13 - i) * dayMs;
     const day = sessions.filter((s) => {
       const t = new Date(s.startedAt ?? s.createdAt).getTime();
-      return t >= start - dayMs && t < start;
+      return t >= start && t < start + dayMs;
     });
     return {
-      date: new Date(start - dayMs).toISOString().slice(0, 10),
+      date: new Date(start).toISOString().slice(0, 10),
       sessions: day.length,
       bytesUsed: day.reduce((a, s) => a + s.bytesUsed, 0),
     };
@@ -391,7 +398,14 @@ app.get("/api/guest/summary", async (c) => {
 
 // --- Workers AI translation (Hindi / Bengali / Marathi / English) ---
 const LANGS = new Set(["hi", "bn", "mr", "en"]);
+const translateHits = new Map<string, number[]>();
 app.post("/api/ai/translate", async (c) => {
+  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+  const nowMs = Date.now();
+  const hits = (translateHits.get(ip) ?? []).filter((t) => nowMs - t < 60_000);
+  if (hits.length >= 30) return c.json({ error: "rate_limited", message: "Too many requests. Wait a minute." }, 429);
+  hits.push(nowMs); translateHits.set(ip, hits);
+  if (translateHits.size > 5000) translateHits.clear();
   const body = await c.req.json().catch(() => null) as
     { text?: unknown; targetLang?: unknown; sourceLang?: unknown } | null;
   const text = typeof body?.text === "string" ? body.text.slice(0, 500) : "";

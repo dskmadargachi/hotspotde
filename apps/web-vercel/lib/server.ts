@@ -42,9 +42,14 @@ export async function resolveHost(req: Request) {
   if (!sql) return null;
   const user = await verifySupabaseUser(req);
   if (user) {
-    const rows = await sql`SELECT * FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
+    // Match by Supabase id first; email only for rows not linked to a
+    // different account. If no row matches, fall through to the
+    // x-host-token instead of shadowing it.
+    const rows = await sql`SELECT * FROM hosts
+      WHERE supabase_user_id::text = ${user.id}
+         OR (supabase_user_id IS NULL AND lower(email) = lower(${user.email ?? ""}))
+      ORDER BY (supabase_user_id::text = ${user.id}) DESC LIMIT 1`;
     if (rows.length) return rows[0] as Record<string, unknown>;
-    return null;
   }
   const session = verifyHostSession(req);
   if (session) {

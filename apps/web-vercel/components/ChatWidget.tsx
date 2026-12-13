@@ -75,7 +75,9 @@ export default function ChatWidget() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
-  const BTN = 44, NAV_CLEAR = 92; // button size, space kept clear for bottom nav
+  const BTN = 44;
+  const signedIn = role === "host" || role === "admin" || !!guestSession;
+  const NAV_CLEAR = signedIn ? 92 : 56; // clear bottom nav only when it is shown
   const clampPos = (x: number, y: number) => ({
     x: Math.min(Math.max(8, x), window.innerWidth - BTN - 8),
     y: Math.min(Math.max(8, y), window.innerHeight - BTN - NAV_CLEAR),
@@ -211,15 +213,15 @@ export default function ChatWidget() {
         </section>
       )}
       <div className="fixed z-50 h-11 w-11"
-        style={pos ? { left: pos.x, top: pos.y } : { right: 12, bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}>
+        style={pos ? { left: pos.x, top: pos.y } : { right: 12, bottom: signedIn ? "calc(5.75rem + env(safe-area-inset-bottom))" : "calc(1rem + env(safe-area-inset-bottom))" }}>
         {intro && !open && !stuck && (
-          <div className={`hd-pop absolute bottom-[calc(100%+0.5rem)] w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl backdrop-blur-xl`}>
+          <div className={`hd-pop absolute ${pos && pos.y < 180 ? "top-[calc(100%+0.5rem)]" : "bottom-[calc(100%+0.5rem)]"} w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl backdrop-blur-xl`}>
             <button onClick={() => { dismissIntro(); setOpen(true); }} className="text-left">{s.intro}</button>
             <button aria-label={s.close} onClick={dismissIntro} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
           </div>
         )}
         {stuck && !open && (
-          <div className={`hd-pop absolute bottom-[calc(100%+0.5rem)] w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm leading-relaxed shadow-xl backdrop-blur-xl`}>
+          <div className={`hd-pop absolute ${pos && pos.y < 180 ? "top-[calc(100%+0.5rem)]" : "bottom-[calc(100%+0.5rem)]"} w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm leading-relaxed shadow-xl backdrop-blur-xl`}>
             <p className="font-bold">{s.stuckTitle}</p>
             <p className="mt-0.5 text-ink/70">{stuck}</p>
             <button onClick={() => { setOpen(true); send(stuck); }} className="mt-2 font-semibold text-accent underline">

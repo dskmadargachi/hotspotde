@@ -7,6 +7,7 @@ import { PACKS, type PackId } from "@/lib/packs";
 import { CheckCircle2, MessageCircle } from "lucide-react";
 import RoleGate from "@/components/RoleGate";
 import PackTiles from "@/components/PackTiles";
+import { useLivePacks } from "@/components/useLivePacks";
 import { useRole } from "@/components/RoleProvider";
 import { guestTokenClaims, makeGuestSession } from "@/lib/roles";
 import { fmt } from "@/lib/i18n";
@@ -14,7 +15,6 @@ import { Banner, Card, PageHead, PillButton, PillLink, Stepper } from "@/compone
 import { Skeleton } from "@/components/motion";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
-const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 type Step = "phone" | "otp" | "pack" | "pay" | "done";
 
 function LoginInner() {
@@ -65,7 +65,8 @@ function LoginInner() {
     }
   }, [guestSession, guestPhone, sessionId, wantsCheckout, packParam]);
 
-  const pack = useMemo(() => PACKS.find((p) => p.id === packId)!, [packId]);
+  const livePacks = useLivePacks();
+  const pack = useMemo(() => livePacks.find((p) => p.id === packId) ?? PACKS.find((p) => p.id === packId)!, [livePacks, packId]);
   const validPhone = /^[6-9]\d{9}$/.test(phone);
 
   async function requestOtp(e?: React.FormEvent) {
@@ -73,8 +74,7 @@ function LoginInner() {
     if (!validPhone) return setError(t.invalidMobile);
     setBusy(true);
     try {
-      if (DEMO) { await new Promise((r) => setTimeout(r, 600)); }
-      else {
+      {
         const res = await fetch(`${API}/api/otp/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, sessionId }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "generic");
       }
@@ -88,9 +88,8 @@ function LoginInner() {
     if (!/^\d{6}$/.test(code)) return setError(t.invalidOtp);
     setBusy(true);
     try {
-      let token = "demo-guest-token";
-      if (DEMO) { await new Promise((r) => setTimeout(r, 600)); }
-      else {
+      let token = "";
+      {
         const res = await fetch(`${API}/api/otp/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code, sessionId }) });
         const data = await res.json().catch(() => ({}));
         token = data.guestToken ?? data.token;
@@ -100,33 +99,41 @@ function LoginInner() {
       // Persist phone + token so navigation/refresh keeps the guest
       // logged in until explicit logout or real token expiry.
       setGuestSession(makeGuestSession(phone, token));
-      setStep(wantsCheckout && pack.priceInr > 0 ? "pay" : "pack");
+      if (wantsCheckout && pack.priceInr === 0 && sessionId) {
+        // Tapped Free trial on /packs: start it right away, no second tap.
+        setStep("pack");
+        void checkout(undefined, pack.id, token);
+      } else {
+        setStep(wantsCheckout && pack.priceInr > 0 ? "pay" : "pack");
+      }
     } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
   }
 
-  async function checkout(e?: React.FormEvent, chosenId?: PackId) {
+  async function checkout(e?: React.FormEvent, chosenId?: PackId, tokenOverride?: string) {
     e?.preventDefault(); setError("");
-    const pack = PACKS.find((p) => p.id === (chosenId ?? packId))!;
-    if (!DEMO && !sessionId) { setError(friendlyError("session_not_found", lang)); return; }
-    if (!DEMO && !guestToken) { setGuestSession(null); setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
+    const pack = livePacks.find((p) => p.id === (chosenId ?? packId)) ?? PACKS.find((p) => p.id === (chosenId ?? packId))!;
+    if (!sessionId) { setError(friendlyError("session_not_found", lang)); return; }
+    const token = tokenOverride ?? guestToken;
+    if (!token) { setGuestSession(null); setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
     setBusy(true);
     try {
       // Payment: free pack skips payment. Paid packs use a mock UPI reference here;
       // production: create a Razorpay order server-side, open Razorpay Checkout with
       // NEXT_PUBLIC_RAZORPAY_KEY_ID, and only approve after /api/payments/razorpay-webhook
       // (or signature-verified verify call) confirms payment. See README.
+      let serverSeconds: number | undefined;
       let paymentRef = pack.priceInr === 0 ? `free-${Date.now()}` : `mock-upi-${Date.now()}`;
-      if (DEMO) { await new Promise((r) => setTimeout(r, 700)); }
-      else {
+      {
         const res = await fetch(`${API}/nds/approve`, { method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${guestToken}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ sessionId, packId: pack.id, paymentRef }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "generic");
         if (data.paymentRef) paymentRef = data.paymentRef;
+        if (typeof data.secondsRemaining === "number") serverSeconds = data.secondsRemaining;
       }
-      setSecondsLeft(pack.validityMinutes * 60); setStep("done");
+      setSecondsLeft(serverSeconds ?? pack.validityMinutes * 60); setStep("done");
       if (timer.current) clearInterval(timer.current);
       timer.current = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     } catch (err) { setError(friendlyCaught(err, lang)); }
@@ -139,7 +146,7 @@ function LoginInner() {
   function tapPack(id: PackId) {
     if (busy) return;
     setPackId(id); setError("");
-    const chosen = PACKS.find((p) => p.id === id)!;
+    const chosen = livePacks.find((p) => p.id === id) ?? PACKS.find((p) => p.id === id)!;
     if (chosen.priceInr === 0) void checkout(undefined, id);
     else setStep("pay");
   }
@@ -154,7 +161,7 @@ function LoginInner() {
       )}
       <RoleGate>
       <Stepper steps={[t.stepNumber, t.stepOtp, t.stepPack, t.stepOnline]} current={step === "phone" ? 0 : step === "otp" ? 1 : step === "done" ? 3 : 2} />
-      {!sessionId && !DEMO && step === "pack" && (
+      {!sessionId && step === "pack" && (
         <p className="rounded-2xl bg-white px-4 py-2.5 text-[13px] font-medium leading-snug text-ink/60">{t.noWifiShort}</p>
       )}
       {error && <Banner key={error}>{error}</Banner>}

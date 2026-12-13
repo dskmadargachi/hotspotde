@@ -107,6 +107,8 @@ export async function verifyGuestJwt(secret: string, token: string): Promise<Gue
   try {
     const claims = JSON.parse(dec.decode(base64ToBytes(payload))) as GuestJwtClaims;
     if (!claims.sub || !claims.exp || claims.exp < Math.floor(Date.now() / 1000)) return null;
+    // Purpose-bound tokens (e.g. host phone-proof) are NOT guest logins.
+    if ((claims as { purpose?: string }).purpose) return null;
     return claims;
   } catch { return null; }
 }

@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { useLang } from "@/components/LanguageProvider";
-import { PACKS, PACK_SPEED_MBPS, type PackId } from "@/lib/packs";
+import { PACK_SPEED_MBPS, type PackId } from "@/lib/packs";
+import { useLivePacks } from "@/components/useLivePacks";
 
 /**
  * All 5 packs as compact square tiles, 3 columns on mobile, so the
@@ -22,11 +23,13 @@ export default function PackTiles({
   busyId?: PackId | null;
 }) {
   const { t } = useLang();
+  const packs = useLivePacks();
   return (
     <div className="grid grid-cols-3 gap-2" role={onSelect ? "radiogroup" : undefined} aria-label={t.choosePack}>
-      {PACKS.map((p) => {
+      {packs.map((p) => {
         const selected = selectedId === p.id;
-        const validity = p.id === "trial10" ? t.trialValidity : p.id === "gb10" ? t.useWithin7d : t.useWithin24h;
+        const validity = p.validityMinutes <= 60 ? t.trialValidity
+          : p.validityMinutes >= 7 * 24 * 60 ? t.useWithin7d : t.useWithin24h;
         const badge = p.badge === "popular" ? t.mostPopular : p.badge === "bestValue" ? t.bestValue : null;
         const cls = `hd-tap relative flex aspect-square w-full flex-col justify-between rounded-2xl p-2.5 text-left transition-all duration-300 ${
           selected
@@ -49,7 +52,7 @@ export default function PackTiles({
             </span>
             <span className="flex items-end justify-between gap-1">
               <span className="text-[18px] font-extrabold leading-none tracking-tight">₹{p.priceInr}</span>
-              {p.id === "gb10" && (
+              {p.id === "gb10" && p.priceInr < 50 && (
                 <span className={`text-[10px] font-semibold line-through ${selected ? "text-white/45" : "text-ink/45"}`}>{t.wasPrice}</span>
               )}
             </span>

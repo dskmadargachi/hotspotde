@@ -10,7 +10,7 @@ import AnnouncementBanner from "@/components/AnnouncementBanner";
 import ChatWidget from "@/components/ChatWidget";
 export const metadata: Metadata = {
   title: "Hotspot De — Community Wi-Fi",
-  description: "Affordable community Wi-Fi by your neighbours. ₹5/hour, ₹10/day. Login with WhatsApp OTP.",
+  description: "Affordable community Wi-Fi by your neighbours. 1 GB ₹5, 2 GB ₹10, 30 Mbps. Login with WhatsApp OTP.",
   metadataBase: new URL("https://hotspotde.vercel.app"),
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#171a21", viewportFit: "cover" };
@@ -19,8 +19,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en"><body className="min-h-dvh font-sans antialiased"><LanguageProvider><RoleProvider><RecoveryRedirect />
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4">
         <Header /><AnnouncementBanner />
-        <main className="flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))]">{children}</main>
+        <main className="flex-1">{children}</main>
         <Footer />
+        {/* Spacer so footer links are never covered by the floating
+            bottom nav / chatbot on signed-in screens. */}
+        <div aria-hidden className="pb-[calc(7.5rem+env(safe-area-inset-bottom))]" />
       </div>
       <BottomNav /><ChatWidget />
     </RoleProvider></LanguageProvider></body></html>

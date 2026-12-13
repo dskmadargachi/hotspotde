@@ -55,6 +55,12 @@ export default function SettingsPage() {
                 </>
               )}
             </dl>
+            {!isStaff && !guestPhone && (
+              <div className="mt-4 space-y-2">
+                <PillLink href="/login">{t.sendOtp}</PillLink>
+                <PillLink href="/host" light>{t.ownerLoginTitle}</PillLink>
+              </div>
+            )}
           </Card></Reveal>
 
           <Reveal delay={60}><Card>

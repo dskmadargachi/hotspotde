@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import type { Env } from "./types";
+import { PACKS, type Env, type Pack } from "./types";
 import { sha256Hex } from "./crypto";
 
 /**
@@ -62,23 +62,38 @@ export async function latestOtp(env: Env, phone: string): Promise<OtpRow | null>
   return rows[0] ?? null;
 }
 
-export async function bumpOtpAttempts(env: Env, phone: string, row: OtpRow): Promise<void> {
+export async function bumpOtpAttempts(env: Env, phone: string, row: OtpRow): Promise<number> {
   const sql = getSql(env);
   if (!sql) {
     const ttl = Math.max(1, Math.floor((new Date(row.expires_at).getTime() - Date.now()) / 1000));
     await env.SESSIONS.put(`otp:${phone}`, JSON.stringify({ ...row, attempts: row.attempts + 1 }), { expirationTtl: ttl });
-    return;
+    return row.attempts + 1;
   }
-  await sql`UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ${row.id}::uuid`;
+  const rows = await sql`UPDATE otp_codes SET attempts = attempts + 1
+    WHERE id = ${row.id}::uuid AND used_at IS NULL RETURNING attempts`;
+  return rows.length ? Number((rows[0] as { attempts: number }).attempts) : 999;
 }
 
-export async function markOtpUsed(env: Env, phone: string, row: OtpRow): Promise<void> {
+/** Atomically consume an OTP: only the first concurrent caller wins. */
+export async function markOtpUsed(env: Env, phone: string, row: OtpRow): Promise<boolean> {
   const sql = getSql(env);
   if (!sql) {
     await env.SESSIONS.delete(`otp:${phone}`);
-    return;
+    return true;
   }
-  await sql`UPDATE otp_codes SET used_at = now() WHERE id = ${row.id}::uuid`;
+  const rows = await sql`UPDATE otp_codes SET used_at = now()
+    WHERE id = ${row.id}::uuid AND used_at IS NULL AND attempts < 5 RETURNING id`;
+  return rows.length > 0;
+}
+
+/** Free-trial abuse guard: one trial per phone per 24 hours. */
+export async function trialUsedRecently(env: Env, phoneHash: string): Promise<boolean> {
+  const sql = getSql(env);
+  if (!sql) return false;
+  const rows = await sql`SELECT 1 FROM guest_sessions
+    WHERE phone_hash = ${phoneHash} AND pack_id = 'trial10'
+      AND created_at > now() - interval '24 hours' LIMIT 1`;
+  return rows.length > 0;
 }
 
 let packSchemaReady: Promise<void> | null = null;
@@ -261,7 +276,7 @@ export async function routerConfig(env: Env, gateway: string, appliedVersion: nu
     version: Number(c.version ?? 1),
     dns: { malware: true, adult: true, gambling: true, social: false, customBlock: [], allow: [],
            ...((c.dns ?? {}) as Record<string, unknown>) },
-    settings: { defaultSharePct: 50, defaultSpeedMbps: 30, trialMinutes: 10,
+    settings: { defaultSharePct: 50, defaultSpeedMbps: 30, trialMinutes: 5,
                 maintenance: false, announcement: "",
                 ...((c.settings ?? {}) as Record<string, unknown>) },
     updatedAt: c.updated_at ?? null,
@@ -274,4 +289,46 @@ export async function routerConfig(env: Env, gateway: string, appliedVersion: nu
     } : null,
     commands,
   };
+}
+
+/** Pack catalogue with super-admin edits applied. Admin pack prices are
+ *  saved to platform_config.packs by the portal; the worker merges them
+ *  over the built-in defaults so catalogue, approval amount, validity
+ *  and data quota all follow the admin's edit. Falls back to defaults
+ *  if the DB/config is unavailable — never blocks pack sales. */
+export async function livePacks(env: Env): Promise<Record<string, Pack>> {
+  const sql = getSql(env);
+  if (!sql) return PACKS;
+  try {
+    await ensurePlatformSchema(env);
+    await sql`ALTER TABLE platform_config ADD COLUMN IF NOT EXISTS packs JSONB NOT NULL DEFAULT '[]'::jsonb`;
+    const rows = await sql`SELECT packs FROM platform_config WHERE id = 1`;
+    const saved = (rows[0] as { packs?: unknown } | undefined)?.packs;
+    if (!Array.isArray(saved) || saved.length === 0) return PACKS;
+    const GB = 1024 * 1024 * 1024;
+    const merged: Record<string, Pack> = { ...PACKS };
+    for (const raw of saved as Record<string, unknown>[]) {
+      const base = typeof raw?.id === "string" ? PACKS[raw.id] : undefined;
+      if (!base) continue;
+      const price = Number(raw.priceInr);
+      const dataGb = raw.dataGb === null ? null : Number(raw.dataGb);
+      const validityMin = Number(raw.validityMinutes);
+      merged[base.id] = {
+        ...base,
+        amountInr: Number.isFinite(price) && price >= 0 ? price : base.amountInr,
+        dataBytes: dataGb === null ? null
+          : Number.isFinite(dataGb) && dataGb > 0 ? Math.round(dataGb * GB) : base.dataBytes,
+        timeoutSec: Number.isFinite(validityMin) && validityMin > 0
+          ? Math.round(validityMin * 60) : base.timeoutSec,
+        uploadQuotaKB: dataGb && Number.isFinite(dataGb) && dataGb > 0
+          ? Math.round(dataGb * 1024 * 1024) : base.uploadQuotaKB,
+        downloadQuotaKB: dataGb && Number.isFinite(dataGb) && dataGb > 0
+          ? Math.round(dataGb * 1024 * 1024) : base.downloadQuotaKB,
+      };
+    }
+    return merged;
+  } catch (err) {
+    console.error("livePacks fallback", err);
+    return PACKS;
+  }
 }

@@ -22,17 +22,17 @@ export default function Header() {
     <header className="sticky top-0 z-40 -mx-4 px-4 py-3.5 backdrop-blur-md [background:linear-gradient(180deg,rgba(244,246,249,.92),rgba(244,246,249,.65))]">
       {/* One line on every page: logo + "Hotspot De" name, the minimized
           language dropdown, and the single role pill. */}
-      <div className="flex items-center justify-between gap-1.5">
+      <div className="flex items-center gap-1.5">
         <Link href={homeHref} aria-label="Hotspot De" className="group hd-tap flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
           <Logo size={34} />
           <span className="whitespace-nowrap text-[15px]">Hotspot De</span>
         </Link>
-        <LanguageSwitcher />
+        <span className="ml-auto flex items-center gap-1.5"><LanguageSwitcher />
         {pill && (
           <Link href={pill.href} className="hd-tap flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-2.5 py-2 text-xs font-semibold text-white shadow-soft hover:bg-black">
             <pill.Icon size={14} aria-hidden /> {pill.label}
           </Link>
-        )}
+        )}</span>
       </div>
     </header>
   );

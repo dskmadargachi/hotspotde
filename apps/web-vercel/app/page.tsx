@@ -7,16 +7,19 @@ import { useRole } from "@/components/RoleProvider";
 import { CountUp, Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
 import { Reveal } from "@/components/motion";
+import { useLivePacks } from "@/components/useLivePacks";
 
 export default function Home() {
   const { t } = useLang();
   const { role, guestPhone } = useRole();
+  const livePacks = useLivePacks();
+  const priceOf = (id: string) => `₹${livePacks.find((x) => x.id === id)?.priceInr ?? 0}`;
   const packs = [
-    { name: t.free, price: "₹0", detail: t.packFreeDetail, forWho: t.packForWhoFree },
-    { name: t.gb1, price: "₹5", detail: t.packHourDetail, forWho: t.packForWhoGb1 },
-    { name: t.gb2, price: "₹10", detail: t.packDayDetail, forWho: t.packForWhoGb2, popular: true },
-    { name: t.gb3, price: "₹15", detail: `3 GB · 30 Mbps · ${t.useWithin24h}`, forWho: t.packForWhoGb3 },
-    { name: t.gb10, price: "₹45", detail: `10 GB · 30 Mbps · ${t.useWithin7d} · ${t.bestValue}`, forWho: t.packForWhoGb10 },
+    { id: "trial10", name: t.free, price: priceOf("trial10"), detail: t.packFreeDetail, forWho: t.packForWhoFree },
+    { id: "gb1", name: t.gb1, price: priceOf("gb1"), detail: t.packHourDetail, forWho: t.packForWhoGb1 },
+    { id: "gb2", name: t.gb2, price: priceOf("gb2"), detail: t.packDayDetail, forWho: t.packForWhoGb2, popular: true },
+    { id: "gb3", name: t.gb3, price: priceOf("gb3"), detail: `3 GB · 30 Mbps · ${t.useWithin24h}`, forWho: t.packForWhoGb3 },
+    { id: "gb10", name: t.gb10, price: priceOf("gb10"), detail: `10 GB · 30 Mbps · ${t.useWithin7d} · ${t.bestValue}`, forWho: t.packForWhoGb10 },
   ];
   const [mode, setMode] = useState<"share" | "connect">("connect");
   const [guests, setGuests] = useState(20);
@@ -116,7 +119,8 @@ export default function Home() {
       {(role === "guest" || role === null) && <Reveal delay={60}><section aria-label={t.packsHeading} className="space-y-3">
         <h2 className="text-lg font-extrabold tracking-tight">{t.packsHeading}</h2>
         {packs.map((p) => (
-          <Card key={p.name} className="!p-4">
+          <Link key={p.id} href={`/login?pack=${p.id}&checkout=1`} className="block">
+          <Card className="!p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold">{p.name}{p.popular && <span className="ml-2 rounded-full bg-leaf-50 px-2 py-0.5 text-[11px] font-bold text-leaf-600">{t.mostPopular}</span>}</h3>
@@ -125,6 +129,7 @@ export default function Home() {
               <p className="text-2xl font-extrabold tracking-tight">{p.price}</p>
             </div>
           </Card>
+          </Link>
         ))}
         <PillLink href="/packs">{t.seeAllPacks}</PillLink>
       </section></Reveal>}
