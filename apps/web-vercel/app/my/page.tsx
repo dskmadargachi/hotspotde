@@ -4,23 +4,33 @@ import RoleGate from "@/components/RoleGate";
 import { Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillLink, ProgressRing, StatTile } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
+import { useRole } from "@/components/RoleProvider";
 import { fmt } from "@/lib/i18n";
 import { Reveal } from "@/components/motion";
 
 export default function MyWifiPage() {
   const { t } = useLang();
+  const { guestPhone } = useRole();
   const p = D.currentPack;
   return (
     <div className="hd-fade-up space-y-5">
       <PageHead eyebrow={t.welcomeEyebrow} title={t.navMy} subtitle={t.heroMySub} icon={Wifi} right={<DemoBadge label={t.demoWord} />} />
       <RoleGate>
 
-      <Card>
-        <DemoBadge label={t.demoWord} />
-        <p className="mt-2 text-sm font-medium">{t.demoDashboard}</p>
-        <p className="mt-0.5 text-sm text-ink/55">{t.demoDashboardHint}</p>
-        <PillLink href="/login" className="mt-4">{t.loginWithNumber}</PillLink>
-      </Card>
+      {guestPhone ? (
+        <Card>
+          <p className="text-sm font-bold">{fmt(t.loggedInAs, { phone: `+91 ${guestPhone.slice(0, 2)}•••••${guestPhone.slice(-3)}` })}</p>
+          <p className="mt-0.5 text-sm text-ink/55">{t.guestSessionKept}</p>
+          <p className="mt-2 text-xs text-ink/50">{t.demoDashboardHint}</p>
+        </Card>
+      ) : (
+        <Card>
+          <DemoBadge label={t.demoWord} />
+          <p className="mt-2 text-sm font-medium">{t.demoDashboard}</p>
+          <p className="mt-0.5 text-sm text-ink/55">{t.demoDashboardHint}</p>
+          <PillLink href="/login" className="mt-4">{t.loginWithNumber}</PillLink>
+        </Card>
+      )}
 
       <DarkCard>
         <div className="flex items-start justify-between">

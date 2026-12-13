@@ -8,9 +8,9 @@ import { Reveal } from "@/components/motion";
 export default function PacksPage() {
   const { t } = useLang();
   const PACKS = [
-    { name: t.free, price: "₹0", validity: t.minutes, speed: "5 Mbps", data: t.unlimitedData, devices: t.oneDevice },
-    { name: t.hour, price: "₹5", validity: t.hour, speed: "5 Mbps", data: t.unlimitedData, devices: t.oneDevice, popular: true },
-    { name: t.day, price: "₹10", validity: t.day, speed: "5 Mbps", data: t.unlimitedData, devices: t.oneDevice },
+    { id: "free15", name: t.free, price: "₹0", validity: t.minutes, speed: "5 Mbps", data: t.unlimitedData, devices: t.oneDevice },
+    { id: "hour5", name: t.hour, price: "₹5", validity: t.hour, speed: "5 Mbps", data: t.unlimitedData, devices: t.oneDevice, popular: true },
+    { id: "day10", name: t.day, price: "₹10", validity: t.day, speed: "5 Mbps", data: t.unlimitedData, devices: t.oneDevice },
   ];
   return (
     <div className="hd-fade-up space-y-4">
@@ -29,7 +29,7 @@ export default function PacksPage() {
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-ink/55">
             <span>{t.validity}: {p.validity}</span><span>{p.speed}</span><span>{p.data}</span><span>{p.devices}</span>
           </p>
-          <PillLink href="/login" className="mt-4">{p.price === "₹0" ? t.startFree : `${t.buy} · ${p.price}`}</PillLink>
+          <PillLink href={`/login?pack=${p.id}`} className="mt-4">{p.price === "₹0" ? t.startFree : `${t.buy} · ${p.price}`}</PillLink>
         </Card></Reveal>
       ))}
       <p className="px-1 text-xs leading-relaxed text-ink/50">{t.packsNote}</p>

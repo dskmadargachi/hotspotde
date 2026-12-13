@@ -19,3 +19,32 @@ export function roleForEmail(email: string | null | undefined): Role {
 }
 
 export const GUEST_PHONE_KEY = "hotspotde-guest-phone";
+
+export const GUEST_SESSION_KEY = "hotspotde-guest-session";
+
+/** Persisted guest login: phone + the worker-issued guest JWT, so a
+ *  verified guest stays logged in across tabs and refreshes until the
+ *  token really expires or they log out explicitly. */
+export type GuestSession = { phone: string; token: string; expiresAt: number };
+
+/** Read exp (and sessionId) from a guest JWT without verifying it —
+ *  the worker still verifies the signature on every API call. */
+export function guestTokenClaims(token: string): { exp?: number; sessionId?: string } {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return {};
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    const claims = JSON.parse(json) as { exp?: number; sessionId?: string };
+    return claims;
+  } catch { return {}; }
+}
+
+export function makeGuestSession(phone: string, token: string): GuestSession {
+  const { exp } = guestTokenClaims(token);
+  // Worker JWTs live 30 min; demo/unknown tokens get the same window.
+  return { phone, token, expiresAt: exp ? exp * 1000 : Date.now() + 30 * 60 * 1000 };
+}
+
+export function isGuestSessionValid(s: GuestSession | null | undefined): s is GuestSession {
+  return !!s && !!s.phone && !!s.token && s.expiresAt > Date.now();
+}

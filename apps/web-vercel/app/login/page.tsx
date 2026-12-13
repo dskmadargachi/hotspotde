@@ -7,6 +7,8 @@ import { PACKS, type PackId } from "@/lib/packs";
 import { CheckCircle2, MessageCircle, Store } from "lucide-react";
 import RoleGate from "@/components/RoleGate";
 import { useRole } from "@/components/RoleProvider";
+import { guestTokenClaims, makeGuestSession } from "@/lib/roles";
+import { fmt } from "@/lib/i18n";
 import { Banner, Card, DemoBadge, PageHead, PillButton } from "@/components/ui";
 import { Skeleton } from "@/components/motion";
 
@@ -18,10 +20,12 @@ function LoginInner() {
   const params = useSearchParams();
   const sessionId = params.get("session") || "";
   const { lang, t } = useLang();
-  const { setGuestPhone } = useRole();
+  const { guestSession, guestPhone, setGuestSession } = useRole();
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
-  const [guestToken, setGuestToken] = useState(""); const [packId, setPackId] = useState<PackId>("hour5");
+  const [guestToken, setGuestToken] = useState("");
+  const packParam = params.get("pack");
+  const [packId, setPackId] = useState<PackId>(PACKS.some((p) => p.id === packParam) ? (packParam as PackId) : "hour5");
   const [upiId, setUpiId] = useState(""); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendIn, setResendIn] = useState(0); // seconds until OTP resend is allowed (1/min)
@@ -32,6 +36,24 @@ function LoginInner() {
     const id = setInterval(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
   }, []);
+
+  // A verified guest stays logged in: coming back here (any tab, refresh)
+  // resumes at pack choice instead of asking for OTP again. Only a new
+  // captive session (different sessionId in the URL) needs a fresh OTP,
+  // because the token is bound to the session it was issued for.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    if (guestSession) {
+      resumed.current = true;
+      setPhone(guestSession.phone);
+      setGuestToken(guestSession.token);
+      const bound = guestTokenClaims(guestSession.token).sessionId;
+      if (!sessionId || !bound || bound === sessionId) setStep("pack");
+    } else if (guestPhone) {
+      setPhone((prev) => prev || guestPhone);
+    }
+  }, [guestSession, guestPhone, sessionId]);
 
   const pack = useMemo(() => PACKS.find((p) => p.id === packId)!, [packId]);
   const validPhone = /^[6-9]\d{9}$/.test(phone);
@@ -56,15 +78,18 @@ function LoginInner() {
     if (!/^\d{6}$/.test(code)) return setError(t.invalidOtp);
     setBusy(true);
     try {
-      if (DEMO) { await new Promise((r) => setTimeout(r, 600)); setGuestToken("demo-guest-token"); }
+      let token = "demo-guest-token";
+      if (DEMO) { await new Promise((r) => setTimeout(r, 600)); }
       else {
         const res = await fetch(`${API}/api/otp/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code, sessionId }) });
         const data = await res.json().catch(() => ({}));
-        const token = data.guestToken ?? data.token;
+        token = data.guestToken ?? data.token;
         if (!res.ok || !token) throw new Error(data.error || "generic");
-        setGuestToken(token);
       }
-      setGuestPhone(phone);
+      setGuestToken(token);
+      // Persist phone + token so navigation/refresh keeps the guest
+      // logged in until explicit logout or real token expiry.
+      setGuestSession(makeGuestSession(phone, token));
       setStep("pack");
     } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
@@ -74,7 +99,7 @@ function LoginInner() {
     e.preventDefault(); setError("");
     if (upiId.trim() && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId.trim())) { setError(t.invalidUpi); return; }
     if (!DEMO && !sessionId) { setError(friendlyError("session_not_found", lang)); return; }
-    if (!DEMO && !guestToken) { setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
+    if (!DEMO && !guestToken) { setGuestSession(null); setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
     setBusy(true);
     try {
       // Payment: free pack skips payment. Paid packs use a mock UPI reference here;
@@ -142,6 +167,13 @@ function LoginInner() {
         {step === "pack" && (
           <form onSubmit={checkout}>
             <h2 className="text-lg font-bold tracking-tight">{t.choosePack}</h2>
+            {guestSession && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-ink/55">
+                <span>{fmt(t.loggedInAs, { phone: `+91 ${guestSession.phone.slice(0, 2)}•••••${guestSession.phone.slice(-3)}` })}</span>
+                <button type="button" className="font-semibold text-ink/70 underline"
+                  onClick={() => { setGuestSession(null); setGuestToken(""); setCode(""); setStep("phone"); }}>{t.changeNumber}</button>
+              </p>
+            )}
             <fieldset className="mt-4 space-y-2.5"><legend className="sr-only">{t.choosePack}</legend>
               {PACKS.map((p) => (
                 <label key={p.id} className={`hd-tap flex cursor-pointer items-center justify-between rounded-3xl p-4 transition-all duration-300 ${packId === p.id ? "scale-[1.015] bg-coal text-white shadow-card ring-2 ring-leaf-500/60" : "bg-appbg hover:bg-leaf-50"}`}>

@@ -11,7 +11,7 @@ import { CountUp, Reveal } from "@/components/motion";
 
 export default function Home() {
   const { t } = useLang();
-  const { role } = useRole();
+  const { role, guestPhone } = useRole();
   const packs = [
     { name: t.free, price: "₹0", detail: t.packFreeDetail },
     { name: t.hour, price: "₹5", detail: t.packHourDetail, popular: true },
@@ -67,7 +67,7 @@ export default function Home() {
           ) : (
             <>
               <PillLink href="/host">{t.shareWifiCta}</PillLink>
-              <PillLink href="/login" light>{t.needWifiCta}</PillLink>
+              <PillLink href={guestPhone ? "/my" : "/login"} light>{guestPhone ? t.navMy : t.needWifiCta}</PillLink>
             </>
           )}
         </div>
