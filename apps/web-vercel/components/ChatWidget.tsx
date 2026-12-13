@@ -20,7 +20,7 @@ const STR = {
     quickGuest: ["How much data do I have left?", "Payment failed, what to do?", "OTP not coming"],
     quickHost: ["How much did I earn this month?", "How do I get payout?", "Router offline, what to do?"],
     quickVisitor: ["What are the pack prices?", "How do I buy a pack?", "I want to share my Wi-Fi"],
-    stuckTitle: "Stuck? I can help",
+    stuckTitle: "Stuck? I can help", intro: "Hi, I'm the Hotspot De assistant — how can I help you?",
   },
   bn: {
     title: "Hotspot De সাহায্য", online: "অনলাইন — সঙ্গে সঙ্গে উত্তর",
@@ -33,7 +33,7 @@ const STR = {
     quickGuest: ["আমার কত ডেটা বাকি আছে?", "পেমেন্ট ফেল হয়েছে, কী করবো?", "OTP আসছে না"],
     quickHost: ["এই মাসে কত আয় হলো?", "পেআউট কীভাবে পাবো?", "রাউটার অফলাইন, কী করবো?"],
     quickVisitor: ["প্যাকের দাম কত?", "প্যাক কীভাবে কিনবো?", "আমি Wi-Fi শেয়ার করতে চাই"],
-    stuckTitle: "আটকে গেছেন? আমি সাহায্য করছি",
+    stuckTitle: "আটকে গেছেন? আমি সাহায্য করছি", intro: "হাই, আমি Hotspot De assistant — কীভাবে সাহায্য করতে পারি?",
   },
   hi: {
     title: "Hotspot De मदद", online: "ऑनलाइन — तुरंत जवाब",
@@ -46,7 +46,7 @@ const STR = {
     quickGuest: ["मेरा कितना डेटा बचा है?", "पेमेंट फेल हुआ, क्या करूँ?", "OTP नहीं आ रहा"],
     quickHost: ["इस महीने कितनी कमाई हुई?", "पेआउट कैसे मिलेगा?", "राउटर ऑफलाइन है, क्या करूँ?"],
     quickVisitor: ["पैक की कीमत क्या है?", "पैक कैसे खरीदूँ?", "मैं Wi-Fi शेयर करना चाहता हूँ"],
-    stuckTitle: "अटक गए? मैं मदद करता हूँ",
+    stuckTitle: "अटक गए? मैं मदद करता हूँ", intro: "नमस्ते, मैं Hotspot De assistant हूँ — कैसे मदद करूँ?",
   },
 } as const;
 
@@ -60,8 +60,54 @@ export default function ChatWidget() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [stuck, setStuck] = useState<string | null>(null);
+  const [intro, setIntro] = useState(false);
+  const dismissIntro = () => { setIntro(false); try { localStorage.setItem("hotspotde-chat-intro-seen", "1"); } catch { /* ignore */ } };
+  useEffect(() => {
+    try { if (localStorage.getItem("hotspotde-chat-intro-seen")) return; } catch { return; }
+    const show = setTimeout(() => setIntro(true), 1200);
+    const hide = setTimeout(() => setIntro(false), 1200 + 9000);
+    return () => { clearTimeout(show); clearTimeout(hide); };
+  }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
   const seenStuck = useRef<Set<string>>(new Set());
+  // Draggable floating button: pos = top-left in px, null = default corner.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const BTN = 44, NAV_CLEAR = 92; // button size, space kept clear for bottom nav
+  const clampPos = (x: number, y: number) => ({
+    x: Math.min(Math.max(8, x), window.innerWidth - BTN - 8),
+    y: Math.min(Math.max(8, y), window.innerHeight - BTN - NAV_CLEAR),
+  });
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("hotspotde-chat-pos") || "null");
+      if (saved && typeof saved.x === "number" && typeof saved.y === "number") setPos(clampPos(saved.x, saved.y));
+    } catch { /* ignore */ }
+    const onResize = () => setPos((p) => (p ? clampPos(p.x, p.y) : p));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: rect.left, origY: rect.top, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = dragRef.current; if (!d) return;
+    const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    d.moved = true;
+    setPos(clampPos(d.origX + dx, d.origY + dy));
+  }
+  function onPointerUp() {
+    const d = dragRef.current; dragRef.current = null;
+    if (d?.moved) {
+      suppressClick.current = true;
+      setPos((p) => { if (p) { try { localStorage.setItem("hotspotde-chat-pos", JSON.stringify(p)); } catch { /* ignore */ } } return p; });
+    }
+  }
 
   const kind = role === "admin" ? "admin" : role === "host" ? "host" : guestSession ? "guest" : "visitor";
   const greeting = kind === "guest" ? s.greetGuest : kind === "host" ? s.greetHost : kind === "admin" ? s.greetAdmin : s.greetVisitor;
@@ -109,7 +155,14 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex flex-col items-end gap-2">
+    <div className={`fixed z-50 flex flex-col gap-2 ${pos && pos.x < (typeof window !== "undefined" ? window.innerWidth / 2 : 9999) ? "items-start" : "items-end"}`}
+      style={pos ? { left: pos.x, top: open ? Math.max(8, Math.min(pos.y, window.innerHeight - 580)) : pos.y } : { right: 12, bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}>
+      {intro && !open && !stuck && (
+        <div className="hd-pop relative max-w-[15rem] rounded-3xl rounded-br-md bg-white p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl ring-1 ring-black/5">
+          <button onClick={() => { dismissIntro(); setOpen(true); }} className="text-left">{s.intro}</button>
+          <button aria-label={s.close} onClick={dismissIntro} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
+        </div>
+      )}
       {stuck && !open && (
         <div className="hd-pop relative max-w-[16rem] rounded-3xl rounded-br-md bg-white p-3.5 pr-8 text-sm leading-relaxed shadow-xl ring-1 ring-black/5">
           <p className="font-bold">{s.stuckTitle}</p>
@@ -121,7 +174,7 @@ export default function ChatWidget() {
         </div>
       )}
       {open && (
-        <section aria-label={s.title} className="hd-pop flex h-[min(30rem,calc(100dvh-11rem))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl ring-1 ring-black/5">
+        <section aria-label={s.title} className="hd-pop flex h-[min(28rem,calc(100dvh-10rem))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl ring-1 ring-black/5">
           <header className="flex items-center gap-3 bg-coal px-4 py-3.5 text-white">
             <span className="relative grid h-10 w-10 place-items-center rounded-2xl bg-white/10">
               <Wifi size={20} aria-hidden />
@@ -160,13 +213,15 @@ export default function ChatWidget() {
           </form>
         </section>
       )}
-      <button aria-label={s.open} aria-expanded={open} onClick={() => { setOpen((o) => !o); setStuck(null); }}
-        className="hd-tap group relative grid h-14 w-14 place-items-center rounded-full bg-coal text-white shadow-xl shadow-black/25">
+      <button aria-label={s.open} aria-expanded={open}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setOpen((o) => !o); setStuck(null); dismissIntro(); }}
+        className="hd-tap group relative grid h-11 w-11 touch-none select-none place-items-center rounded-full bg-coal text-white shadow-xl shadow-black/25">
         <span aria-hidden className="hd-chat-ping absolute inset-0 rounded-full bg-accent/40" />
         <span className="hd-bob relative grid place-items-center">
-          {open ? <X size={24} aria-hidden /> : <MessageCircle size={24} aria-hidden />}
+          {open ? <X size={20} aria-hidden /> : <MessageCircle size={20} aria-hidden />}
         </span>
-        <span aria-hidden className="absolute right-1 top-1 h-3 w-3 rounded-full bg-green-400 ring-2 ring-white" />
+        <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-white" />
       </button>
     </div>
   );

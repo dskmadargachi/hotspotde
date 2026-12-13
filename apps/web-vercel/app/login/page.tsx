@@ -148,7 +148,7 @@ function LoginInner() {
   const inputCls = "w-full rounded-2xl bg-appbg px-4 py-3.5 text-lg font-medium tracking-wide outline-none ring-accent/40 focus:ring-2";
 
   return (
-    <div className="hd-fade-up space-y-5">
+    <div className="hd-fade-up space-y-3">
       {step !== "pack" && step !== "pay" && (
         <PageHead eyebrow={t.tagline} title={t.welcome} subtitle={t.heroLoginSub} icon={MessageCircle} />
       )}
@@ -160,7 +160,7 @@ function LoginInner() {
       )}
       {error && <Banner key={error}>{error}</Banner>}
 
-      <Card>
+      <Card className={step === "pack" || step === "pay" ? "!p-4" : ""}>
         <div key={step} className="hd-fade-up">
         {step === "phone" && (
           <form onSubmit={requestOtp} noValidate>
@@ -192,8 +192,7 @@ function LoginInner() {
         )}
         {step === "pack" && (
           <div>
-            <h2 className="text-lg font-bold tracking-tight">{t.choosePack}</h2>
-            <p className="mt-0.5 text-[13px] text-ink/55">{t.tapPack}</p>
+            <h2 className="text-base font-bold tracking-tight">{t.choosePack}</h2>
             {guestSession && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-ink/55">
                 <span>{fmt(t.loggedInAs, { phone: `+91 ${guestSession.phone.slice(0, 2)}•••••${guestSession.phone.slice(-3)}` })}</span>
@@ -201,7 +200,7 @@ function LoginInner() {
                   onClick={() => { setGuestSession(null); setGuestToken(""); setCode(""); setStep("phone"); }}>{t.changeNumber}</button>
               </p>
             )}
-            <div className="mt-3">
+            <div className="mt-2.5">
               <PackTiles selectedId={packId} onSelect={tapPack} busyId={busy ? packId : null} />
             </div>
             {busy && <p className="mt-3 text-center text-sm font-semibold text-ink/60" aria-live="polite">{t.processing}</p>}
