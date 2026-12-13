@@ -24,27 +24,27 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="py-4">
-      <div className="flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
-          <Logo size={40} />
-          Hotspot De
-        </Link>
+    <header className="space-y-3 py-4">
+      {/* Top row on every page: language toggle, with the
+          Dashboard / Owner-login pill right beside it. */}
+      <div className="flex items-center justify-between gap-2">
+        <LanguageSwitcher />
         {signedIn === null ? (
-          <span aria-hidden className="flex items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white opacity-0 shadow-soft">
+          <span aria-hidden className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-coal px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-soft">
             <Store size={15} aria-hidden /> {t.ownerLogin}
           </span>
         ) : (
-          <Link href="/host" className="flex items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white shadow-soft">
+          <Link href="/host" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-coal px-3 py-2 text-xs font-semibold text-white shadow-soft">
             {signedIn
               ? <><LayoutDashboard size={15} aria-hidden /> {t.ownerDashboard}</>
               : <><Store size={15} aria-hidden /> {t.ownerLogin}</>}
           </Link>
         )}
       </div>
-      <div className="mt-3 flex justify-end">
-        <LanguageSwitcher />
-      </div>
+      <Link href="/" className="flex w-fit items-center gap-2.5 font-extrabold tracking-tight">
+        <Logo size={40} />
+        Hotspot De
+      </Link>
     </header>
   );
 }
