@@ -39,10 +39,17 @@ type Payout = {
 };
 type Dns = { malware: boolean; adult: boolean; gambling: boolean; social: boolean; customBlock: string[]; allow: string[] };
 type Global = { defaultSharePct: number; defaultSpeedMbps: number; trialMinutes: number; maintenance: boolean; announcement: string };
+type AdminUser = { email: string; name: string | null; avatarUrl: string | null;
+  role: string; status: string; createdAt: string | null; lastLoginAt: string | null };
+type PackPrice = { id: string; priceInr: number; dataGb: number | null; validityMinutes: number };
 type Overview = {
-  adminEmail: string; stats: Stats; hosts: Host[]; routers: RouterRow[];
+  adminEmail: string;
+  me: AdminUser & { permissions: string[] };
+  admins: AdminUser[];
+  guests: { guestRef: string; sessions: number; spentPaise: number; lastSeenAt: string | null; flagged: boolean }[];
+  stats: Stats; hosts: Host[]; routers: RouterRow[];
   sessions: Session[]; payouts: Payout[];
-  config: { version: number; dns: Dns; settings: Global; updatedBy: string | null; updatedAt: string | null };
+  config: { version: number; dns: Dns; settings: Global; packs: PackPrice[]; updatedBy: string | null; updatedAt: string | null };
   audit: { adminEmail: string | null; action: string | null; target: string | null; createdAt: string | null }[];
   blocked: { guestRef: string; reason: string | null; blockedBy: string | null; createdAt: string | null }[];
   commands: { id: string; command: string | null; status: string | null; routerName: string | null; createdAt: string | null }[];
@@ -76,7 +83,7 @@ const ghostBtnCls = "rounded-full bg-ink/5 px-3.5 py-1.5 text-xs font-semibold t
 
 export default function AdminPage() {
   const { t } = useLang();
-  const { role, email: signedInEmail, adminMode, setAdminMode } = useRole();
+  const { role, email: signedInEmail, adminMode, setAdminMode, exitAdminMode } = useRole();
   const [state, setState] = useState<"loading" | "gate" | "denied" | "error" | "ready">("loading");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
@@ -88,10 +95,18 @@ export default function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [shareDraft, setShareDraft] = useState<Record<string, string>>({});
   const [upiRefDraft, setUpiRefDraft] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState<"overview" | "dns" | "settings" | "audit">("overview");
+  const [tab, setTab] = useState<"overview" | "users" | "roles" | "dns" | "settings" | "audit">("overview");
   const [hostSearch, setHostSearch] = useState("");
   const [dnsDraft, setDnsDraft] = useState<Dns | null>(null);
   const [globalDraft, setGlobalDraft] = useState<Global | null>(null);
+  const [packsDraft, setPacksDraft] = useState<PackPrice[] | null>(null);
+  const [userSearch, setUserSearch] = useState("");
+  const [selectedHost, setSelectedHost] = useState<Host | null>(null);
+  const [newAdmin, setNewAdmin] = useState({ name: "", email: "", role: "support", tempPassword: "" });
+  const [newHost, setNewHost] = useState({ name: "", email: "", phone: "", tempPassword: "" });
+  const [profile, setProfile] = useState({ name: "", avatarUrl: "" });
+  const [pw, setPw] = useState({ current: "", next: "" });
+  const [tempPw, setTempPw] = useState("");
 
   const token = useCallback(async () => {
     const supabase = getSupabase();
@@ -110,7 +125,7 @@ export default function AdminPage() {
       if (res.status === 403) { setState("denied"); return; }
       if (!res.ok) { setState("error"); return; }
       const ov = (await res.json()) as Overview;
-      setData(ov); setDnsDraft(ov.config.dns); setGlobalDraft(ov.config.settings);
+      setData(ov); setDnsDraft(ov.config.dns); setGlobalDraft(ov.config.settings); setPacksDraft(ov.config.packs); setProfile({ name: ov.me.name ?? '', avatarUrl: ov.me.avatarUrl ?? '' });
       setState("ready");
     } catch { setState("error"); }
   }, [token, adminMode, setAdminMode]);
@@ -139,7 +154,7 @@ export default function AdminPage() {
     } catch { setEnterError(t.adminWrongPassword); }
     finally { setEntering(false); }
   }
-  function exitAdmin() { setAdminMode(null); setData(null); setState("gate"); }
+  function exitAdmin() { setData(null); void exitAdminMode(); }
 
   const act = useCallback(async (key: string, body: Record<string, unknown>, doneMsg: string) => {
     const t = await token();
@@ -156,7 +171,8 @@ export default function AdminPage() {
         setNotice(j.error ?? "Action failed. Please retry.");
         return;
       }
-      setNotice(doneMsg);
+      const j = (await res.json().catch(() => ({}))) as { note?: string };
+      setNotice(j.note ?? doneMsg);
       await load();
     } catch { setNotice("Network error. Please retry."); }
     finally { setBusy(null); }
@@ -217,6 +233,7 @@ export default function AdminPage() {
     { icon: Clock, label: "Pending payouts", value: `${s.payoutsPendingCount} · ${inr(s.payoutsPendingPaise)}` },
   ];
 
+  const canDo = (perm: string) => data.me.permissions.includes(perm);
   return (
     <div className="hd-fade-up space-y-4 pt-2">
       <PageHead
@@ -233,18 +250,202 @@ export default function AdminPage() {
         }
       />
       <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-ink/50">
-        <ShieldCheck size={14} className="text-accent" aria-hidden /> {t.adminMode} · {data.adminEmail}
+        <ShieldCheck size={14} className="text-accent" aria-hidden /> {t.adminMode} · {data.me.name ?? data.adminEmail} · {data.me.role.replace('_', ' ')}
         <button type="button" onClick={exitAdmin} className="ml-auto rounded-full bg-ink/5 px-3 py-1.5 text-xs font-bold text-ink">{t.exitAdminMode}</button>
       </p>
       {notice && <Banner tone="success" className="!rounded-2xl !px-4 !py-2.5">{notice}</Banner>}
-      <div className="flex gap-1.5 rounded-full bg-white p-1.5 shadow-soft" role="tablist" aria-label="Admin sections">
-        {([["overview", "Overview"], ["dns", "DNS filter"], ["settings", "Settings"], ["audit", "Audit log"]] as const).map(([key, label]) => (
+      <div className="flex gap-1.5 overflow-x-auto rounded-full bg-white p-1.5 shadow-soft" role="tablist" aria-label="Admin sections">
+        {([["overview", "Overview"], ["users", "Users"], ["roles", "Roles & admins"], ["dns", "DNS filter"], ["settings", "Settings"], ["audit", "Audit log"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={`flex-1 rounded-full px-2 py-2 text-[13px] font-semibold transition ${tab === key ? "bg-coal text-white" : "text-ink/60 hover:bg-ink/5"}`}>
+            className={`flex-1 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold transition ${tab === key ? "bg-coal text-white" : "text-ink/60 hover:bg-ink/5"}`}>
             {label}
           </button>
         ))}
       </div>
+      {tab === "users" && (
+        <>
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">Users</h2>
+          <p className="mt-1 text-sm text-ink/55">
+            {canDo("users.view_full")
+              ? "Super admin view: full host details. Guest numbers are never stored raw (hash only), so guests stay anonymised."
+              : "Masked view for your role. Full details are visible to super admin only."}
+          </p>
+          <input type="search" placeholder="Search hosts and guests…" aria-label="Search users"
+            className="mt-3 w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-coal/20"
+            value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
+          <ul className="mt-2 divide-y divide-ink/5">
+            {data.hosts.filter((h) => !userSearch || [h.name, h.email, h.phone].join(" ").toLowerCase().includes(userSearch.toLowerCase())).map((h) => (
+              <li key={h.id} className="py-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{h.name ?? "Host"}</span>
+                  <StatusPill status={h.accountStatus} />
+                  <span className="text-ink/55">{h.email ?? ""} · {h.phone ?? ""}{h.upiId ? ` · ${h.upiId}` : ""}</span>
+                  <button type="button" className={`${ghostBtnCls} ml-auto`}
+                    onClick={() => setSelectedHost(selectedHost?.id === h.id ? null : h)}>
+                    {selectedHost?.id === h.id ? "Close" : "Details"}</button>
+                </div>
+                {selectedHost?.id === h.id && (
+                  <div className="mt-3 space-y-3 rounded-2xl bg-ink/[0.03] p-3">
+                    <p className="text-ink/60">Share {h.revenueSharePct}% · Max guests {h.maxGuests} · KYC {h.kycStatus ?? "—"} · Joined {fmtDate(h.createdAt)} · Sharing {h.sharingEnabled ? "on" : "off"}</p>
+                    {canDo("users.edit") && (
+                      <span className="flex flex-wrap gap-2">
+                        <input aria-label="Host name" className={`${inputCls} !w-40`} defaultValue={h.name ?? ""} id={`hn-${h.id}`} />
+                        <input aria-label="Host UPI" className={`${inputCls} !w-44`} defaultValue={h.upiId ?? ""} id={`hu-${h.id}`} placeholder="UPI ID" />
+                        <button type="button" className={smallBtnCls} disabled={busy === `edit-${h.id}`}
+                          onClick={() => act(`edit-${h.id}`, { action: "edit_host", hostId: h.id,
+                            name: (document.getElementById(`hn-${h.id}`) as HTMLInputElement)?.value,
+                            upiId: (document.getElementById(`hu-${h.id}`) as HTMLInputElement)?.value }, "Host updated.")}>Save host</button>
+                      </span>)}
+                    {canDo("users.reset_password") && (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <input aria-label="Temporary password (optional)" type="text" className={`${inputCls} !w-52`}
+                          placeholder="Temp password (optional)" value={tempPw} onChange={(e) => setTempPw(e.target.value)} />
+                        <button type="button" className={ghostBtnCls} disabled={busy === `reset-${h.id}`}
+                          onClick={() => act(`reset-${h.id}`, { action: "reset_host_password", hostId: h.id, tempPassword: tempPw }, "Password reset done.")}>
+                          Reset password</button>
+                        <span className="text-xs text-ink/50">Blank = email reset link to host.</span>
+                      </span>)}
+                    {canDo("users.suspend") && (
+                      <span className="flex gap-2">
+                        {h.accountStatus !== "suspended"
+                          ? <button type="button" className={ghostBtnCls} disabled={busy === `hs-${h.id}`}
+                              onClick={() => act(`hs-${h.id}`, { action: "host_status", hostId: h.id, status: "suspended" }, "Host suspended.")}>Suspend host</button>
+                          : <button type="button" className={ghostBtnCls} disabled={busy === `hs-${h.id}`}
+                              onClick={() => act(`hs-${h.id}`, { action: "host_status", hostId: h.id, status: "approved" }, "Host unsuspended.")}>Unsuspend host</button>}
+                      </span>)}
+                  </div>)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">Guests ({data.guests.length})</h2>
+          <ul className="mt-2 divide-y divide-ink/5">
+            {data.guests.filter((g) => !userSearch || g.guestRef.includes(userSearch.toLowerCase())).map((g) => (
+              <li key={g.guestRef} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+                <span className="font-mono text-xs">{g.guestRef}</span>
+                {g.flagged && <StatusPill status="flagged" />}
+                <span className="text-ink/55">{g.sessions} sessions · spent {inr(g.spentPaise)} · last {fmtDateTime(g.lastSeenAt)}</span>
+              </li>
+            ))}
+            {data.guests.length === 0 && <li className="py-3 text-sm text-ink/50">No guests yet.</li>}
+          </ul>
+          <p className="mt-2 text-xs text-ink/50">Terminate / flag / block a guest from Recent guest sessions on Overview.</p>
+        </Card>
+        </>
+      )}
+      {tab === "roles" && (
+        <>
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">My profile</h2>
+          <div className="mt-3 flex items-center gap-3">
+            {profile.avatarUrl
+              ? <img src={profile.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+              : <span className="grid h-12 w-12 place-items-center rounded-full bg-coal font-bold text-white">
+                  {(profile.name || data.adminEmail).slice(0, 1).toUpperCase()}</span>}
+            <div className="text-sm"><p className="font-semibold">{profile.name || data.adminEmail}</p>
+              <p className="capitalize text-ink/55">{data.me.role.replace("_", " ")} · {data.adminEmail}</p></div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-semibold">Name
+              <input className="mt-1.5 w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label>
+            <label className="text-sm font-semibold">Profile photo (small image)
+              <input type="file" accept="image/*" className="mt-1.5 w-full text-sm"
+                onChange={(e) => { const f = e.target.files?.[0]; if (!f) return;
+                  const r = new FileReader();
+                  r.onload = () => setProfile((p) => ({ ...p, avatarUrl: String(r.result) }));
+                  r.readAsDataURL(f); }} /></label>
+          </div>
+          <button type="button" className={`${smallBtnCls} mt-4`} disabled={busy === "profile"}
+            onClick={() => act("profile", { action: "update_profile", name: profile.name, avatarUrl: profile.avatarUrl || undefined }, "Profile saved.")}>
+            Save profile</button>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-semibold">Current password
+              <input type="password" autoComplete="current-password" className="mt-1.5 w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
+            <label className="text-sm font-semibold">New password
+              <input type="password" autoComplete="new-password" className="mt-1.5 w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+          </div>
+          <button type="button" className={`${ghostBtnCls} mt-3`} disabled={busy === "chpw"}
+            onClick={() => act("chpw", { action: "change_own_password", currentPassword: pw.current, newPassword: pw.next }, "Password changed.")}>
+            Change my password</button>
+          <p className="mt-3 text-xs text-ink/50">Your activity is in the Audit log tab{canDo("audit.view_all") ? " (super admin sees everyone)" : " (your actions only)"}.</p>
+        </Card>
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">Admins & roles</h2>
+          <p className="mt-1 text-sm text-ink/55">Super admin: everything. Admin: hosts/guests/routers/payouts/DNS, masked details. Support: view + terminate/flag sessions.</p>
+          <ul className="mt-3 divide-y divide-ink/5">
+            {data.admins.map((a) => (
+              <li key={a.email} className="flex flex-wrap items-center gap-2 py-3 text-sm">
+                {a.avatarUrl
+                  ? <img src={a.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+                  : <span className="grid h-9 w-9 place-items-center rounded-full bg-ink/10 font-bold">{(a.name || a.email).slice(0, 1).toUpperCase()}</span>}
+                <span><span className="font-semibold">{a.name ?? a.email}</span>
+                  <span className="block text-xs text-ink/50">{a.email} · last login {fmtDateTime(a.lastLoginAt)}</span></span>
+                <StatusPill status={a.status} />
+                {canDo("roles.manage") ? (
+                  <span className="ml-auto flex flex-wrap gap-1.5">
+                    <select aria-label={`Role for ${a.email}`} className="rounded-full bg-ink/5 px-3 py-1.5 text-xs font-semibold"
+                      value={a.role}
+                      onChange={(e) => act(`role-${a.email}`, { action: "set_role", email: a.email, role: e.target.value }, "Role updated.")}>
+                      <option value="super_admin">Super admin</option>
+                      <option value="admin">Admin</option>
+                      <option value="support">Support</option>
+                    </select>
+                    {a.status === "active"
+                      ? <button type="button" className={ghostBtnCls} disabled={busy === `ast-${a.email}`}
+                          onClick={() => act(`ast-${a.email}`, { action: "admin_status", email: a.email, status: "suspended" }, "Admin suspended.")}>Suspend</button>
+                      : <button type="button" className={ghostBtnCls} disabled={busy === `ast-${a.email}`}
+                          onClick={() => act(`ast-${a.email}`, { action: "admin_status", email: a.email, status: "active" }, "Admin unsuspended.")}>Unsuspend</button>}
+                  </span>
+                ) : <span className="ml-auto text-xs font-semibold capitalize text-ink/55">{a.role.replace("_", " ")}</span>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+        {canDo("users.create") && (
+          <>
+          <Card>
+            <h2 className="text-lg font-bold tracking-tight">Create admin account</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <input aria-label="New admin name" placeholder="Name" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newAdmin.name} onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })} />
+              <input aria-label="New admin email" placeholder="Email" type="email" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newAdmin.email} onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })} />
+              <select aria-label="New admin role" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm font-semibold"
+                value={newAdmin.role} onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value })}>
+                <option value="support">Support</option><option value="admin">Admin</option>
+                <option value="super_admin">Super admin</option></select>
+              <input aria-label="Temporary password" placeholder="Temp password (8+ chars)" type="text" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newAdmin.tempPassword} onChange={(e) => setNewAdmin({ ...newAdmin, tempPassword: e.target.value })} />
+            </div>
+            <button type="button" className={`${smallBtnCls} mt-4`} disabled={busy === "create-admin"}
+              onClick={() => act("create-admin", { action: "create_admin", ...newAdmin }, "Admin account created.")}>
+              Create admin</button>
+          </Card>
+          <Card>
+            <h2 className="text-lg font-bold tracking-tight">Create host account</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <input aria-label="New host name" placeholder="Name" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newHost.name} onChange={(e) => setNewHost({ ...newHost, name: e.target.value })} />
+              <input aria-label="New host email" placeholder="Email" type="email" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newHost.email} onChange={(e) => setNewHost({ ...newHost, email: e.target.value })} />
+              <input aria-label="New host mobile" placeholder="Mobile (10 digit)" inputMode="numeric" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newHost.phone} onChange={(e) => setNewHost({ ...newHost, phone: e.target.value })} />
+              <input aria-label="Host temporary password" placeholder="Temp password (8+ chars)" type="text" className="rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none"
+                value={newHost.tempPassword} onChange={(e) => setNewHost({ ...newHost, tempPassword: e.target.value })} />
+            </div>
+            <button type="button" className={`${smallBtnCls} mt-4`} disabled={busy === "create-host"}
+              onClick={() => act("create-host", { action: "create_host", ...newHost }, "Host account created.")}>
+              Create host</button>
+          </Card>
+          </>
+        )}
+        </>
+      )}
       {tab === "dns" && dnsDraft && (
         <Card>
           <h2 className="text-lg font-bold tracking-tight">DNS filtering</h2>
@@ -275,7 +476,7 @@ export default function AdminPage() {
           <textarea id="dns-allow" rows={3} className="mt-1.5 w-full rounded-2xl bg-ink/5 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-coal/20"
             value={dnsDraft.allow.join("\n")}
             onChange={(e) => setDnsDraft({ ...dnsDraft, allow: e.target.value.split("\n") })} />
-          <button type="button" className={`${smallBtnCls} mt-4 !px-5 !py-2.5 !text-sm`} disabled={busy === "dns"}
+          <button type="button" className={`${smallBtnCls} mt-4 !px-5 !py-2.5 !text-sm`} disabled={busy === "dns" || !canDo("dns.edit")}
             onClick={() => act("dns", { action: "save_dns", dns: dnsDraft }, "DNS config saved. Routers apply it on next check-in.")}>
             Save DNS config
           </button>
@@ -316,7 +517,30 @@ export default function AdminPage() {
             className="mt-1.5 w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-coal/20"
             value={globalDraft.announcement}
             onChange={(e) => setGlobalDraft({ ...globalDraft, announcement: e.target.value })} />
-          <button type="button" className={`${smallBtnCls} mt-4 !px-5 !py-2.5 !text-sm`} disabled={busy === "global"}
+          {canDo("packs.edit") && packsDraft && (
+            <div className="mt-6">
+              <h3 className="font-bold">Pack prices</h3>
+              <p className="mt-1 text-xs text-ink/50">Super admin only. Saved to platform config (versioned).</p>
+              <div className="mt-3 space-y-2">
+                {packsDraft.map((pk, i) => (
+                  <div key={pk.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="w-20 font-semibold">{pk.id}</span>
+                    <label>₹ <input type="number" min={0} className={inputCls} value={pk.priceInr}
+                      onChange={(e) => setPacksDraft(packsDraft.map((x, j) => j === i ? { ...x, priceInr: Number(e.target.value) } : x))} /></label>
+                    <label>GB <input type="number" min={0} step="0.5" className={inputCls} value={pk.dataGb ?? ""}
+                      placeholder="—"
+                      onChange={(e) => setPacksDraft(packsDraft.map((x, j) => j === i ? { ...x, dataGb: e.target.value === "" ? null : Number(e.target.value) } : x))} /></label>
+                    <label>Valid mins <input type="number" min={1} className={`${inputCls} !w-28`} value={pk.validityMinutes}
+                      onChange={(e) => setPacksDraft(packsDraft.map((x, j) => j === i ? { ...x, validityMinutes: Number(e.target.value) } : x))} /></label>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className={`${smallBtnCls} mt-3`} disabled={busy === "packs"}
+                onClick={() => act("packs", { action: "save_packs", packs: packsDraft }, "Pack prices saved.")}>
+                Save pack prices</button>
+            </div>
+          )}
+          <button type="button" className={`${smallBtnCls} mt-4 !px-5 !py-2.5 !text-sm`} disabled={busy === "global" || !canDo("settings.edit")}
             onClick={() => act("global", { action: "save_global", settings: globalDraft }, "Global settings saved.")}>
             Save settings
           </button>

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { getSupabase } from "@/lib/supabase";
 import {
   ADMIN_MODE_KEY, GUEST_PHONE_KEY, GUEST_SESSION_KEY, HOST_SESSION_KEY,
-  isAdminEmail, isAdminModeValid, isGuestSessionValid, isHostSessionValid,
+  isAdminModeValid, isGuestSessionValid, isHostSessionValid,
   type AdminMode, type GuestSession, type HostSession, type Role,
 } from "@/lib/roles";
 
@@ -22,6 +22,10 @@ type RoleContextValue = {
    *  mode — host sign-in alone is never admin, even for the owner. */
   adminMode: AdminMode | null;
   setAdminMode: (mode: AdminMode | null) => void;
+  /** Exit admin = FULL sign-out to login. Admin and host are separate
+   *  accounts/sessions even with the same email; exiting admin must
+   *  never land in the host dashboard. */
+  exitAdminMode: () => Promise<void>;
   setHostSession: (session: HostSession | null) => void;
   setGuestSession: (session: GuestSession | null) => void;
   setGuestPhone: (phone: string | null) => void;
@@ -29,7 +33,7 @@ type RoleContextValue = {
 
 const RoleContext = createContext<RoleContextValue>({
   role: null, email: null, guestPhone: null, guestSession: null,
-  hostSession: null, adminMode: null, setAdminMode: () => {}, setHostSession: () => {},
+  hostSession: null, adminMode: null, setAdminMode: () => {}, exitAdminMode: async () => {}, setHostSession: () => {},
   setGuestSession: () => {}, setGuestPhone: () => {},
 });
 
@@ -109,8 +113,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     if (supabaseEmail) {
       setEmail(supabaseEmail);
       const inAdmin = !!adminMode && isAdminModeValid(adminMode)
-        && adminMode.email.toLowerCase() === supabaseEmail.toLowerCase()
-        && isAdminEmail(supabaseEmail);
+        && adminMode.email.toLowerCase() === supabaseEmail.toLowerCase();
       setRole(inAdmin ? "admin" : "host");
     }
     else if (hostSession) { setEmail(null); setRole("host"); }
@@ -153,13 +156,24 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     if (!phone) setGuestSession(null);
   }, [setGuestSession]);
 
+  const exitAdminMode = useCallback(async () => {
+    setAdminMode(null);
+    setHostSession(null);
+    setGuestSession(null);
+    try { await getSupabase()?.auth.signOut(); } catch { /* still leave */ }
+    setSupabaseEmail(null);
+    setEmail(null);
+    setRole("guest");
+    if (typeof window !== "undefined") window.location.assign("/host");
+  }, [setAdminMode, setHostSession, setGuestSession]);
+
   const value = useMemo<RoleContextValue>(
     () => ({
       role, email,
       guestPhone: guestSession?.phone ?? legacyPhone,
-      guestSession, hostSession, adminMode, setAdminMode, setHostSession, setGuestSession, setGuestPhone,
+      guestSession, hostSession, adminMode, setAdminMode, exitAdminMode, setHostSession, setGuestSession, setGuestPhone,
     }),
-    [role, email, guestSession, hostSession, adminMode, legacyPhone, setAdminMode, setHostSession, setGuestSession, setGuestPhone],
+    [role, email, guestSession, hostSession, adminMode, legacyPhone, setAdminMode, exitAdminMode, setHostSession, setGuestSession, setGuestPhone],
   );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

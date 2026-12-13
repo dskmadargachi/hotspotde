@@ -7,8 +7,8 @@ export async function GET() {
   const sql = getSql();
   if (!sql) return Response.json({ maintenance: false, announcement: "" });
   try {
-    const { settings } = await readPlatformConfig(sql);
-    return Response.json({ maintenance: settings.maintenance, announcement: settings.announcement });
+    const { settings, packs } = await readPlatformConfig(sql);
+    return Response.json({ maintenance: settings.maintenance, announcement: settings.announcement, packs });
   } catch (e) {
     console.error("platform status", e);
     return Response.json({ maintenance: false, announcement: "" });

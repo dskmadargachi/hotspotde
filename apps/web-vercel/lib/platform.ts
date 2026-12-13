@@ -13,6 +13,14 @@ export type GlobalSettings = {
 export const DEFAULT_DNS: DnsConfig = {
   malware: true, adult: true, gambling: true, social: false, customBlock: [], allow: [],
 };
+export type PackPrice = { id: string; priceInr: number; dataGb: number | null; validityMinutes: number };
+export const DEFAULT_PACKS: PackPrice[] = [
+  { id: "trial10", priceInr: 0, dataGb: null, validityMinutes: 5 },
+  { id: "gb1", priceInr: 5, dataGb: 1, validityMinutes: 1440 },
+  { id: "gb2", priceInr: 10, dataGb: 2, validityMinutes: 1440 },
+  { id: "gb3", priceInr: 15, dataGb: 3, validityMinutes: 1440 },
+  { id: "gb10", priceInr: 45, dataGb: 10, validityMinutes: 10080 },
+];
 export const DEFAULT_SETTINGS: GlobalSettings = {
   defaultSharePct: 50, defaultSpeedMbps: 30, trialMinutes: 5,
   maintenance: false, announcement: "",
@@ -43,6 +51,7 @@ export function ensurePlatformSchema(sql: Sql): Promise<void> {
     await sql`CREATE TABLE IF NOT EXISTS blocked_guests (
       phone_hash TEXT PRIMARY KEY, reason TEXT, blocked_by TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`ALTER TABLE platform_config ADD COLUMN IF NOT EXISTS packs JSONB NOT NULL DEFAULT '[]'::jsonb`;
     await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'approved'`;
     await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS max_guests INTEGER NOT NULL DEFAULT 20`;
     await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS password_hash TEXT`;
@@ -69,12 +78,14 @@ export function ensurePlatformSchema(sql: Sql): Promise<void> {
 
 export async function readPlatformConfig(sql: Sql) {
   await ensurePlatformSchema(sql);
-  const rows = await sql`SELECT version, dns, settings, updated_by, updated_at FROM platform_config WHERE id = 1`;
+  const rows = await sql`SELECT version, dns, settings, packs, updated_by, updated_at FROM platform_config WHERE id = 1`;
   const r = (rows[0] ?? {}) as Record<string, unknown>;
   return {
     version: Number(r.version ?? 1),
     dns: { ...DEFAULT_DNS, ...((r.dns ?? {}) as Partial<DnsConfig>) },
     settings: { ...DEFAULT_SETTINGS, ...((r.settings ?? {}) as Partial<GlobalSettings>) },
+    packs: Array.isArray(r.packs) && (r.packs as unknown[]).length
+      ? (r.packs as PackPrice[]) : DEFAULT_PACKS,
     updatedBy: r.updated_by ? String(r.updated_by) : null,
     updatedAt: r.updated_at ? new Date(r.updated_at as string).toISOString() : null,
   };
