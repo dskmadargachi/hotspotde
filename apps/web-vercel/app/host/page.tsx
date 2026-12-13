@@ -226,7 +226,7 @@ export default function HostPage() {
   const hostName = s?.demo ? t.demoHost : s?.hostName;
   const signedIn = Boolean(userEmail || hostSession);
   const identityLabel = userEmail || (hostSession ? `+91 ${hostSession.phone}` : "");
-  const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3 outline-none ring-accent/40 focus:ring-2";
+  const inputCls = "mt-1 w-full rounded-2xl bg-appbg px-3.5 py-2.5 outline-none ring-accent/40 focus:ring-2";
   return (
     <div className="space-y-4 pb-4 sm:space-y-5">
       <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} subtitle={t.heroHostSub} icon={Store} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
@@ -246,13 +246,13 @@ export default function HostPage() {
       {!signedIn && (
         <Card className="mx-auto w-full max-w-md !p-4 sm:!p-5">
           <div className="text-center">
-            <span aria-hidden className="mx-auto grid h-12 w-12 place-items-center rounded-3xl bg-coal text-white">
-              <Store size={22} />
+            <span aria-hidden className="mx-auto grid h-11 w-11 place-items-center rounded-3xl bg-coal text-white">
+              <Store size={20} />
             </span>
-            <h2 className="mt-3 text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
+            <h2 className="mt-2 text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
             <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
           </div>
-          <form onSubmit={signIn} className="mt-2" noValidate>
+          <form onSubmit={signIn} className="mt-1" noValidate>
             {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
             {needsConfirm && identifier.includes("@") && (
               <button type="button" disabled={busy} onClick={resendConfirmation}
@@ -260,11 +260,11 @@ export default function HostPage() {
                 {t.resendConfirmation}
               </button>
             )}
-            <label htmlFor="identifier" className="mt-4 block text-sm font-semibold">{t.emailOrMobile}</label>
+            <label htmlFor="identifier" className="mt-3 block text-sm font-semibold">{t.emailOrMobile}</label>
             <input id="identifier" type="text" autoComplete="username" value={identifier}
               onChange={(e) => setIdentifier(e.target.value)} className={inputCls} />
-            <p className="mt-1.5 text-xs text-ink/50">{t.loginIdentifierHint}</p>
-            <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
+            <p className="mt-1 text-xs text-ink/50">{t.loginIdentifierHint}</p>
+            <label htmlFor="password" className="mt-3 block text-sm font-semibold">{t.password}</label>
             <div className="relative">
               <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
                 value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
@@ -274,16 +274,16 @@ export default function HostPage() {
                 {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
               </button>
             </div>
-            <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
+            <PillButton loading={busy} className="mt-4">{busy ? t.signingIn : t.signIn}</PillButton>
             {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
           </form>
-          <p className="mt-4 text-center">
+          <p className="mt-3 text-center">
             <button type="button" disabled={busy} onClick={forgotPassword}
               className="text-sm font-bold text-ink underline disabled:opacity-40">
               {t.forgotPasswordShort}
             </button>
           </p>
-          <div className="mt-4 border-t border-appbg pt-4">
+          <div className="mt-3 border-t border-appbg pt-3">
             <Link href="/host/signup"
               className="hd-tap flex w-full items-center justify-center rounded-full bg-ink/5 py-3 text-sm font-bold text-ink">
               {t.createHostAccount}
