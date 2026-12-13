@@ -38,8 +38,8 @@ binding = "AI"
 [vars]
 PORTAL_URL = "https://portal.hotspotde.in"
 VENUE_INFO_URL = "https://portal.hotspotde.in"
-# WhatsApp OTP microservice, exposed via Cloudflare Tunnel:
-WA_SERVICE_URL = "https://standing-solomon-ambient-trim.trycloudflare.com"
+# WhatsApp OTP microservice, exposed via ngrok static tunnel (spare phone):
+WA_SERVICE_URL = "https://oink-filler-repackage.ngrok-free.dev"
 # Supabase project URL proxied at auth.hotspotde.in (not a secret):
 SUPABASE_URL = "https://bxjdqopiotugqyxcbtzd.supabase.co"
 # Dev-only escape hatches — MUST stay "false" in production:
