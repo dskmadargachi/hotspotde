@@ -39,7 +39,7 @@ const ITEMS: Record<Role, Item[]> = {
 export default function BottomNav() {
   const pathname = usePathname() || "/";
   const { t } = useLang();
-  const { role } = useRole();
+  const { role, guestSession } = useRole();
   const [hash, setHash] = useState("");
   useEffect(() => {
     const read = () => setHash(window.location.hash);
@@ -57,6 +57,11 @@ export default function BottomNav() {
     }
     return pathname.startsWith(`${path}/`);
   };
+
+  // Navbar is for signed-in users only (guest, host/owner, or admin);
+  // logged-out visitors don't see it at all.
+  const signedIn = role === "host" || role === "admin" || !!guestSession;
+  if (!signedIn) return null;
 
   return (
     <nav aria-label={t.navLabel} className="fixed inset-x-0 bottom-0 z-40">

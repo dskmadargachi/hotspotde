@@ -4,9 +4,9 @@ import type { Env } from "./types";
 
 export const OTP_TTL_SEC = 300;
 export const OTP_MAX_ATTEMPTS = 5;
-// One OTP per phone per minute: resend is allowed after 60s, but no faster,
-// so a number can't be spammed (anti-spam / WhatsApp-ban protection).
-const RATE_LIMIT_MAX = 1; // requests per phone per window
+// Up to 3 OTPs per phone per minute (portal resend unlocks after 60s);
+// beyond that the number is protected from spam / WhatsApp-ban risk.
+const RATE_LIMIT_MAX = 3; // requests per phone per window
 const RATE_LIMIT_WINDOW_SEC = 60;
 
 /** Normalise to a bare 10-digit Indian mobile number, or null if invalid. */
@@ -23,9 +23,9 @@ async function otpHash(env: Env, phone: string, code: string): Promise<string> {
   return sha256Hex(`${phone}:${code}:${env.OTP_PEPPER ?? ""}`);
 }
 
-const rateLimitKey = async (phone: string) => `otp-rl2:${await sha256Hex(phone)}`;
+const rateLimitKey = async (phone: string) => `otp-rl3:${await sha256Hex(phone)}`;
 
-/** True when the phone is still inside its 1-minute OTP window. Read-only:
+/** True when the phone used its 3 OTPs inside the 1-minute window. Read-only:
  *  the slot is only consumed by recordOtpSent() after a successful send, so
  *  a failed WhatsApp delivery doesn't burn the user's minute. */
 export async function isOtpRateLimited(env: Env, phone: string): Promise<boolean> {
@@ -33,11 +33,15 @@ export async function isOtpRateLimited(env: Env, phone: string): Promise<boolean
   return (raw ? parseInt(raw, 10) || 0 : 0) >= RATE_LIMIT_MAX;
 }
 
-/** Consume the 1-minute slot. Call only after the OTP was actually sent. */
+/** Count one sent OTP in the 1-minute window. Call only after the OTP was
+ *  actually sent, so failed deliveries don't burn the user's allowance. */
 export async function recordOtpSent(env: Env, phone: string): Promise<void> {
   // Note: KV has no atomic increment; this is a best-effort limiter, which is
   // acceptable at community-hotspot scale.
-  await env.SESSIONS.put(await rateLimitKey(phone), String(RATE_LIMIT_MAX), {
+  const key = await rateLimitKey(phone);
+  const raw = await env.SESSIONS.get(key);
+  const count = (raw ? parseInt(raw, 10) || 0 : 0) + 1;
+  await env.SESSIONS.put(key, String(count), {
     expirationTtl: RATE_LIMIT_WINDOW_SEC,
   });
 }
