@@ -126,7 +126,7 @@ export default function AdminPage() {
   if (state === "signed-out") {
     return (
       <div className="space-y-4 pt-2">
-        <PageHead eyebrow="Hotspot De" title="Admin panel" />
+        <PageHead eyebrow="Hotspot De" title="Admin panel" subtitle="Hosts, routers, revenue and payouts." icon={ShieldCheck} />
         <Card className="text-center">
           <Lock className="hd-bob mx-auto text-ink/40" size={36} aria-hidden />
           <p className="mt-3 font-semibold">Sign in to continue</p>
@@ -141,7 +141,7 @@ export default function AdminPage() {
   if (state === "denied") {
     return (
       <div className="space-y-4 pt-2">
-        <PageHead eyebrow="Hotspot De" title="Admin panel" />
+        <PageHead eyebrow="Hotspot De" title="Admin panel" subtitle="Hosts, routers, revenue and payouts." icon={ShieldCheck} />
         <Card className="text-center">
           <Ban className="mx-auto text-red-500" size={36} aria-hidden />
           <p className="mt-3 font-semibold">Access denied</p>
@@ -153,7 +153,7 @@ export default function AdminPage() {
   if (state === "error" || !data) {
     return (
       <div className="space-y-4 pt-2">
-        <PageHead eyebrow="Hotspot De" title="Admin panel" />
+        <PageHead eyebrow="Hotspot De" title="Admin panel" subtitle="Hosts, routers, revenue and payouts." icon={ShieldCheck} />
         <Card className="text-center">
           <p className="font-semibold">Could not load admin data</p>
           <button type="button" onClick={load} className={`${smallBtnCls} mt-4`}>Retry</button>
@@ -177,6 +177,8 @@ export default function AdminPage() {
       <PageHead
         eyebrow="Hotspot De"
         title="Admin panel"
+        subtitle="Hosts, routers, revenue and payouts."
+        icon={ShieldCheck}
         right={
           <button type="button" aria-label="Refresh" disabled={refreshing}
             onClick={async () => { setRefreshing(true); await load(); setRefreshing(false); }}

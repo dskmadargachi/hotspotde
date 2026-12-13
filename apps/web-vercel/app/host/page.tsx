@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import HostAssistant from "@/components/HostAssistant";
-import { Bell, Eye, EyeOff, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
+import { Bell, Eye, EyeOff, LogOut, MapPin, Store, UserRound, Users, Wallet } from "lucide-react";
 import { Banner, BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { CountUp, Reveal, Skeleton } from "@/components/motion";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -142,7 +142,7 @@ export default function HostPage() {
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3 outline-none ring-accent/40 focus:ring-2";
   return (
     <div className="space-y-5">
-      <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
+      <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} subtitle={t.heroHostSub} icon={Store} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
       {s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
       {userEmail && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">

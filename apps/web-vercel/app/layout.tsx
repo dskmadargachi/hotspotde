@@ -5,6 +5,7 @@ import RecoveryRedirect from "@/components/RecoveryRedirect";
 import BottomNav from "@/components/BottomNav";
 import Header, { Footer } from "@/components/Header";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { RoleProvider } from "@/components/RoleProvider";
 export const metadata: Metadata = {
   title: "Hotspot De — Community Wi-Fi",
   description: "Affordable community Wi-Fi by your neighbours. ₹5/hour, ₹10/day. Login with WhatsApp OTP.",
@@ -13,13 +14,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#171a21", viewportFit: "cover" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en"><body className="min-h-dvh font-sans antialiased"><LanguageProvider><RecoveryRedirect />
+    <html lang="en"><body className="min-h-dvh font-sans antialiased"><LanguageProvider><RoleProvider><RecoveryRedirect />
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4">
         <Header />
         <main className="flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))]">{children}</main>
         <Footer />
       </div>
       <BottomNav />
-    </LanguageProvider></body></html>
+    </RoleProvider></LanguageProvider></body></html>
   );
 }

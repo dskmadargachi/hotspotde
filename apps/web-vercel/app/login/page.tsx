@@ -4,8 +4,10 @@ import { useSearchParams } from "next/navigation";
 import { useLang } from "@/components/LanguageProvider";
 import { friendlyCaught, friendlyError } from "@/lib/errors";
 import { PACKS, type PackId } from "@/lib/packs";
-import { CheckCircle2, Store } from "lucide-react";
-import { Banner, Card, DemoBadge, Eyebrow, PillButton } from "@/components/ui";
+import { CheckCircle2, MessageCircle, Store } from "lucide-react";
+import RoleGate from "@/components/RoleGate";
+import { useRole } from "@/components/RoleProvider";
+import { Banner, Card, DemoBadge, PageHead, PillButton } from "@/components/ui";
 import { Skeleton } from "@/components/motion";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
@@ -16,6 +18,7 @@ function LoginInner() {
   const params = useSearchParams();
   const sessionId = params.get("session") || "";
   const { lang, t } = useLang();
+  const { setGuestPhone } = useRole();
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
   const [guestToken, setGuestToken] = useState(""); const [packId, setPackId] = useState<PackId>("hour5");
@@ -61,6 +64,7 @@ function LoginInner() {
         if (!res.ok || !token) throw new Error(data.error || "generic");
         setGuestToken(token);
       }
+      setGuestPhone(phone);
       setStep("pack");
     } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
@@ -99,12 +103,8 @@ function LoginInner() {
 
   return (
     <div className="hd-fade-up space-y-5">
-      <div className="flex items-start justify-between gap-3 pt-2">
-        <div>
-          <Eyebrow>{t.tagline}</Eyebrow>
-          <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{t.welcome}</h1>
-        </div>
-      </div>
+      <PageHead eyebrow={t.tagline} title={t.welcome} subtitle={t.heroLoginSub} icon={MessageCircle} />
+      <RoleGate>
       {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
       {!sessionId && !DEMO && <Banner tone="warn">{t.sessionMissing}</Banner>}
       {error && <Banner key={error}>{error}</Banner>}
@@ -179,6 +179,7 @@ function LoginInner() {
           <Store size={15} aria-hidden className="hd-icon-wiggle" /> {t.hostLink.replace(" →", "")}
         </a>
       </p>
+      </RoleGate>
     </div>
   );
 }

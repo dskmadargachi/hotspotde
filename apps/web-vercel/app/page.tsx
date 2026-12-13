@@ -1,26 +1,16 @@
 "use client";
 import Link from "next/link";
 import { BadgeIndianRupee, MessageCircle, ShieldCheck, Store, TrendingUp, Users, Wallet, Wifi } from "lucide-react";
-import { Card, DarkCard, Eyebrow, PillLink } from "@/components/ui";
+import { Card, DarkCard, PillLink, SignalArcs } from "@/components/ui";
+import { useRole } from "@/components/RoleProvider";
+import { Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
 import { CountUp, Reveal } from "@/components/motion";
 
-/** Decorative Wi-Fi signal arcs radiating from a corner dot. */
-function SignalArcs({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 120 120" aria-hidden className={className} fill="none">
-      {[18, 36, 54, 72, 90, 108].map((r, i) => (
-        <circle key={r} cx="120" cy="0" r={r} stroke="currentColor" strokeWidth="7"
-          opacity={1 - r / 140} className="hd-arc" style={{ animationDelay: `${i * 0.28}s` }} />
-      ))}
-      <circle cx="120" cy="0" r="6" fill="currentColor" />
-    </svg>
-  );
-}
-
 export default function Home() {
   const { t } = useLang();
+  const { role } = useRole();
   const packs = [
     { name: t.free, price: "₹0", detail: t.packFreeDetail },
     { name: t.hour, price: "₹5", detail: t.packHourDetail, popular: true },
@@ -40,62 +30,77 @@ export default function Home() {
   return (
     <div className="space-y-5">
       {/* ---------------------------------------------------------- hero */}
-      <section className="hd-fade-up relative overflow-hidden rounded-[2rem] bg-white p-5 shadow-card">
-        <SignalArcs className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 text-leaf-100" />
+      <section className="hd-fade-up relative overflow-hidden rounded-[2rem] bg-coal p-5 text-white shadow-card sm:p-6"
+        style={{ backgroundImage: "radial-gradient(130% 170% at 100% 0%, rgba(34,197,94,.42) 0%, rgba(34,197,94,0) 55%), radial-gradient(90% 120% at 0% 110%, rgba(34,197,94,.18) 0%, rgba(34,197,94,0) 60%), linear-gradient(150deg,#232833 0%,#171a21 62%)" }}>
+        <SignalArcs className="pointer-events-none absolute -right-8 -top-8 h-44 w-44 text-emerald-300/30" />
         <div className="relative">
-          <div>
-            <div className="min-w-0">
-              <Eyebrow>{t.tagline}</Eyebrow>
-              <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-leaf-700">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-leaf-500 opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-leaf-600" />
-                </span>
-                {t.sharingOn}
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-200 ring-1 ring-white/15">{t.tagline}</span>
+            <span className="flex items-center gap-1.5 rounded-full bg-leaf-600/25 px-2.5 py-1 text-[11px] font-bold text-emerald-200 ring-1 ring-emerald-300/30">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
+              </span>
+              {t.sharingOn}
+            </span>
           </div>
 
-          <h1 className="mt-4 max-w-[15ch] text-[34px] font-extrabold leading-[1.12] tracking-tight">
+          <h1 className="mt-4 max-w-[16ch] text-[36px] font-extrabold leading-[1.08] tracking-tight">
             {t.heroTitleA}{" "}
-            <span className="relative whitespace-nowrap text-leaf-600">
+            <span className="relative whitespace-nowrap text-emerald-300">
               {t.heroTitleB}
               <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden className="absolute -bottom-1 left-0 h-2 w-full">
-                <path d="M2 6 Q 50 0 98 5" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" opacity="0.45" />
+                <path d="M2 6 Q 50 0 98 5" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
               </svg>
             </span>
           </h1>
-          <p className="mt-3 max-w-[40ch] text-[15px] leading-relaxed text-ink/60">
-            {heroParts[0]}<span className="font-bold text-ink">30%</span>{heroParts.slice(1).join("30%")}
+          <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-white/70">
+            {heroParts[0]}<span className="font-bold text-white">30%</span>{heroParts.slice(1).join("30%")}
           </p>
 
           <ul className="mt-4 flex flex-wrap gap-2">
             {trustChips.map(({ Icon, label }) => (
-              <li key={label} className="group flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1.5 text-xs font-bold text-leaf-700 transition hover:bg-leaf-100">
-                <Icon size={14} aria-hidden className="hd-icon-wiggle" /> {label}
+              <li key={label} className="group flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+                <Icon size={14} aria-hidden className="hd-icon-wiggle text-emerald-300" /> {label}
               </li>
             ))}
           </ul>
 
+          {/* One role at a time: signed-in host/admin never sees guest CTAs. */}
           <div className="mt-5 space-y-2.5">
-            <PillLink href="/host">{t.heroHostCta}</PillLink>
-            <PillLink href="/login" className="!bg-white !text-coal ring-1 ring-black/10">{t.heroGuestCta}</PillLink>
+            {role === null ? (
+              <div aria-busy="true" aria-label={t.loading} className="space-y-2.5">
+                <Skeleton className="h-[52px] !rounded-full" /><Skeleton className="h-[52px] !rounded-full" />
+              </div>
+            ) : role === "admin" ? (
+              <>
+                <PillLink href="/admin" light>{t.goAdminPanel}</PillLink>
+                <PillLink href="/host" className="!bg-white/10 !text-white ring-1 ring-white/25">{t.goDashboard}</PillLink>
+              </>
+            ) : role === "host" ? (
+              <PillLink href="/host" light>{t.goDashboard}</PillLink>
+            ) : (
+              <>
+                <PillLink href="/host" light>{t.heroHostCta}</PillLink>
+                <PillLink href="/login" className="!bg-white/10 !text-white ring-1 ring-white/25">{t.heroGuestCta}</PillLink>
+              </>
+            )}
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-2">
             {packs.map((p) => (
               <Link
                 key={p.name}
-                href="/packs"
-                className={`hd-tap rounded-2xl p-3 text-center transition hover:-translate-y-1 hover:shadow-card ${
-                  p.popular ? "bg-coal text-white shadow-card" : "bg-appbg text-ink ring-1 ring-black/5"
+                href={role === "guest" || role === null ? "/packs" : "/host"}
+                className={`hd-tap rounded-2xl p-3 text-center ring-1 transition hover:-translate-y-1 ${
+                  p.popular ? "bg-leaf-600 text-white ring-leaf-500 shadow-card" : "bg-white/10 text-white ring-white/15 hover:bg-white/15"
                 }`}
               >
-                <span className={`block text-[10px] font-bold uppercase tracking-wider ${p.popular ? "text-emerald-300" : "text-ink/45"}`}>
+                <span className={`block text-[10px] font-bold uppercase tracking-wider ${p.popular ? "text-emerald-100" : "text-white/55"}`}>
                   {p.name}
                 </span>
                 <span className="mt-0.5 block text-xl font-extrabold leading-none tracking-tight">{p.price}</span>
-                <span className={`mt-1 block text-[10px] leading-snug ${p.popular ? "text-white/60" : "text-ink/50"}`}>
+                <span className={`mt-1 block text-[10px] leading-snug ${p.popular ? "text-white/75" : "text-white/55"}`}>
                   {p.detail}
                 </span>
               </Link>
@@ -159,7 +164,7 @@ export default function Home() {
         </ol>
       </Card></Reveal>
 
-      <Reveal delay={60}><section aria-label={t.packsHeading} className="space-y-3">
+      {(role === "guest" || role === null) && <Reveal delay={60}><section aria-label={t.packsHeading} className="space-y-3">
         <h2 className="text-lg font-extrabold tracking-tight">{t.packsHeading}</h2>
         {packs.map((p) => (
           <Card key={p.name} className="!p-4">
@@ -173,7 +178,7 @@ export default function Home() {
           </Card>
         ))}
         <PillLink href="/packs">{t.seeAllPacks}</PillLink>
-      </section></Reveal>
+      </section></Reveal>}
 
       <Reveal delay={60}><DarkCard>
         <span aria-hidden className="hd-float-slow grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-white"><Store size={20} /></span>
@@ -182,7 +187,7 @@ export default function Home() {
         <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
           <ShieldCheck size={15} aria-hidden /> {t.hostPitchTrust}
         </p>
-        <PillLink href="/host" light className="mt-4">{t.openHostDashboard}</PillLink>
+        <PillLink href={role === "admin" ? "/admin" : "/host"} light className="mt-4">{role === "admin" ? t.goAdminPanel : role === "host" ? t.goDashboard : t.openHostDashboard}</PillLink>
       </DarkCard></Reveal>
     </div>
   );

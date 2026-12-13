@@ -1,5 +1,6 @@
 "use client";
-import { Gauge, MapPin, Timer } from "lucide-react";
+import { Gauge, MapPin, Timer, Wifi } from "lucide-react";
+import RoleGate from "@/components/RoleGate";
 import { Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillLink, ProgressRing, StatTile } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
@@ -11,7 +12,8 @@ export default function MyWifiPage() {
   const p = D.currentPack;
   return (
     <div className="hd-fade-up space-y-5">
-      <PageHead eyebrow={t.welcomeEyebrow} title={t.navMy} right={<DemoBadge label={t.demoWord} />} />
+      <PageHead eyebrow={t.welcomeEyebrow} title={t.navMy} subtitle={t.heroMySub} icon={Wifi} right={<DemoBadge label={t.demoWord} />} />
+      <RoleGate>
 
       <Card>
         <DemoBadge label={t.demoWord} />
@@ -67,6 +69,7 @@ export default function MyWifiPage() {
           ))}
         </ol>
       </Card></Reveal>
+      </RoleGate>
     </div>
   );
 }

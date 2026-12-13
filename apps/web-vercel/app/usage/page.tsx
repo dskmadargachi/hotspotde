@@ -1,5 +1,6 @@
 "use client";
-import { MapPin, Package, ReceiptIndianRupee } from "lucide-react";
+import { BarChart3, MapPin, Package, ReceiptIndianRupee } from "lucide-react";
+import RoleGate from "@/components/RoleGate";
 import { BarChart, Card, DemoBadge, Eyebrow, PageHead } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
@@ -37,7 +38,8 @@ export default function UsagePage() {
   ];
   return (
     <div className="hd-fade-up space-y-5">
-      <PageHead eyebrow="Hotspot De" title={t.navUsage} right={<DemoBadge label={t.demoWord} />} />
+      <PageHead eyebrow="Hotspot De" title={t.navUsage} subtitle={t.heroUsageSub} icon={BarChart3} right={<DemoBadge label={t.demoWord} />} />
+      <RoleGate>
 
       <Card>
         <div className="flex items-start justify-between gap-3">
@@ -77,6 +79,7 @@ export default function UsagePage() {
       </Card>
 
       <p className="px-1 text-xs leading-relaxed text-ink/50">{t.usageDemoNote}</p>
+      </RoleGate>
     </div>
   );
 }

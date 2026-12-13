@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { CheckCircle2, Mail } from "lucide-react";
-import { Banner, Card, Eyebrow, PillButton, PillLink } from "@/components/ui";
+import { Banner, Card, PageHead, PillButton, PillLink } from "@/components/ui";
 import { Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt, type Dict } from "@/lib/i18n";
@@ -124,10 +124,7 @@ export default function ResetPasswordPage() {
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3.5 outline-none ring-accent/40 focus:ring-2";
   return (
     <div className="hd-fade-up space-y-5">
-      <div className="pt-2">
-        <Eyebrow>{t.hostAccount}</Eyebrow>
-        <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{t.setNewPassword}</h1>
-      </div>
+      <PageHead eyebrow={t.hostAccount} title={t.setNewPassword} subtitle={t.heroHostSub} />
       {phase === "done" ? (
         <Card>
           <CheckCircle2 aria-hidden size={48} className="hd-check-pop text-leaf-600" strokeWidth={1.8} />
