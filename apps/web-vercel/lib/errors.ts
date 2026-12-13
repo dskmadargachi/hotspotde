@@ -69,6 +69,21 @@ const MESSAGES: Record<string, Record<Lang, string>> = {
     hi: "आपका लॉगिन समाप्त हो गया है। कृपया फिर से OTP सत्यापित करें।",
     bn: "আপনার লগইনের মেয়াদ শেষ। আবার OTP যাচাই করুন।",
   },
+  internal_error: {
+    en: "Something went wrong on our side. Please try again in a minute.",
+    hi: "हमारी तरफ कुछ गड़बड़ हुई। कृपया एक मिनट बाद फिर कोशिश करें।",
+    bn: "আমাদের দিকে কিছু সমস্যা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।",
+  },
+  db_error: {
+    en: "Something went wrong on our side. Please try again in a minute.",
+    hi: "हमारी तरफ कुछ गड़बड़ हुई। कृपया एक मिनट बाद फिर कोशिश करें।",
+    bn: "আমাদের দিকে কিছু সমস্যা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।",
+  },
+  server_misconfigured: {
+    en: "The service is not ready yet. Please try again later.",
+    hi: "सेवा अभी तैयार नहीं है। कृपया बाद में फिर कोशिश करें।",
+    bn: "সার্ভিসটি এখনো তৈরি নয়। পরে আবার চেষ্টা করুন।",
+  },
   network: {
     en: "Network problem. Check your connection and try again.",
     hi: "नेटवर्क समस्या। अपना कनेक्शन जाँचकर फिर कोशिश करें।",

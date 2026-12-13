@@ -4,12 +4,13 @@ import { Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillLink, ProgressRing, S
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
+import { Reveal } from "@/components/motion";
 
 export default function MyWifiPage() {
   const { t } = useLang();
   const p = D.currentPack;
   return (
-    <div className="space-y-5">
+    <div className="hd-fade-up space-y-5">
       <PageHead eyebrow={t.welcomeEyebrow} title={t.navMy} right={<DemoBadge label={t.demoWord} />} />
 
       <Card>
@@ -23,7 +24,7 @@ export default function MyWifiPage() {
         <div className="flex items-start justify-between">
           <Eyebrow dark>{t.currentPack}</Eyebrow>
           <span className="flex items-center gap-1.5 rounded-full bg-leaf-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> {t.active}
+            <span aria-hidden className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-70" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300" /></span> {t.active}
           </span>
         </div>
         <h2 className="mt-2 text-xl font-bold tracking-tight">{t.demoPackDay}</h2>
@@ -34,7 +35,7 @@ export default function MyWifiPage() {
             <p className="mt-1 text-2xl font-bold tracking-tight">{p.dataUsed}</p>
             <p className="text-xs text-white/50">{fmt(t.ofTotal, { total: p.dataTotal })}</p>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={p.dataPct} aria-valuemin={0} aria-valuemax={100} aria-label={t.dataUsed}>
-              <div className="h-full rounded-full bg-accent" style={{ width: `${p.dataPct}%` }} />
+              <div className="hd-progress-anim h-full rounded-full bg-accent" style={{ width: `${p.dataPct}%` }} />
             </div>
           </div>
         </div>
@@ -45,7 +46,7 @@ export default function MyWifiPage() {
         </dl>
       </DarkCard>
 
-      <section aria-label={t.last30Days}>
+      <Reveal><section aria-label={t.last30Days}>
         <h2 className="mb-3 text-sm font-bold">{t.last30Days} <span className="font-medium text-ink/45">({t.demoWord})</span></h2>
         <div className="grid grid-cols-2 gap-3">
           <StatTile label={t.sessions} value={D.last30.sessions} />
@@ -53,9 +54,9 @@ export default function MyWifiPage() {
           <StatTile label={t.minutesWord} value={D.last30.minutes} />
           <StatTile label={t.spent} value={D.last30.spent} />
         </div>
-      </section>
+      </section></Reveal>
 
-      <Card>
+      <Reveal delay={60}><Card>
         <h2 className="font-bold">{t.howToConnect}</h2>
         <ol className="mt-3 space-y-3 text-sm leading-relaxed text-ink/70">
           {[t.connectStep1, t.connectStep2, t.connectStep3].map((step, i) => (
@@ -65,7 +66,7 @@ export default function MyWifiPage() {
             </li>
           ))}
         </ol>
-      </Card>
+      </Card></Reveal>
     </div>
   );
 }

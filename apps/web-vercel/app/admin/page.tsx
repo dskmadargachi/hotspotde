@@ -6,7 +6,8 @@ import {
   Wallet, Clock, Lock, Ban, Wifi, WifiOff,
 } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
-import { Card, DarkCard, Eyebrow, PageHead } from "@/components/ui";
+import { Banner, Card, DarkCard, Eyebrow, PageHead } from "@/components/ui";
+import { Reveal, Skeleton, Spinner } from "@/components/motion";
 
 type Stats = {
   hostsTotal: number; routersTotal: number; routersOnline: number;
@@ -69,6 +70,7 @@ export default function AdminPage() {
   const [state, setState] = useState<"loading" | "signed-out" | "denied" | "error" | "ready">("loading");
   const [data, setData] = useState<Overview | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [shareDraft, setShareDraft] = useState<Record<string, string>>({});
   const [upiRefDraft, setUpiRefDraft] = useState<Record<string, string>>({});
@@ -116,14 +118,17 @@ export default function AdminPage() {
   }, [token, load]);
 
   if (state === "loading") {
-    return <div className="py-16 text-center text-sm font-medium text-ink/50">Loading admin panel…</div>;
+    return (<div className="space-y-4 pt-2" aria-busy="true" aria-label="Loading admin panel">
+      <Skeleton className="h-10 w-1/2" /><Skeleton className="h-36" />
+      <div className="grid grid-cols-2 gap-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+      <Skeleton className="h-52" /></div>);
   }
   if (state === "signed-out") {
     return (
       <div className="space-y-4 pt-2">
         <PageHead eyebrow="Hotspot De" title="Admin panel" />
         <Card className="text-center">
-          <Lock className="mx-auto text-ink/40" size={36} aria-hidden />
+          <Lock className="hd-bob mx-auto text-ink/40" size={36} aria-hidden />
           <p className="mt-3 font-semibold">Sign in to continue</p>
           <p className="mt-1 text-sm text-ink/55">The admin panel uses your host account sign-in.</p>
           <Link href="/host" className="mt-4 inline-flex rounded-full bg-coal px-5 py-2.5 text-sm font-semibold text-white">
@@ -168,23 +173,22 @@ export default function AdminPage() {
   ];
 
   return (
-    <div className="space-y-4 pt-2">
+    <div className="hd-fade-up space-y-4 pt-2">
       <PageHead
         eyebrow="Hotspot De"
         title="Admin panel"
         right={
-          <button type="button" onClick={load} aria-label="Refresh"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-soft">
-            <RefreshCw size={17} aria-hidden />
+          <button type="button" aria-label="Refresh" disabled={refreshing}
+            onClick={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
+            className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-soft disabled:opacity-50">
+            <RefreshCw size={17} aria-hidden className={refreshing ? "hd-spin" : ""} />
           </button>
         }
       />
       <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-ink/50">
         <ShieldCheck size={14} className="text-accent" aria-hidden /> Signed in as {data.adminEmail}
       </p>
-      {notice && (
-        <p role="status" className="rounded-2xl bg-accent/10 px-4 py-2.5 text-sm font-medium text-accent">{notice}</p>
-      )}
+      {notice && <Banner tone="success" className="!rounded-2xl !px-4 !py-2.5">{notice}</Banner>}
 
       <DarkCard>
         <Eyebrow dark>Revenue this month</Eyebrow>
@@ -198,7 +202,7 @@ export default function AdminPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {statCards.map(({ icon: Icon, label, value }) => (
-          <div key={label} className="rounded-3xl bg-white p-4 shadow-soft">
+          <div key={label} className="hd-card-hover rounded-3xl bg-white p-4 shadow-soft">
             <Icon size={18} className="text-ink/40" aria-hidden />
             <p className="mt-2 text-xs font-medium text-ink/50">{label}</p>
             <p className="mt-0.5 text-lg font-bold tracking-tight">{value}</p>
@@ -233,9 +237,11 @@ export default function AdminPage() {
                         onChange={(e) => setShareDraft((d) => ({ ...d, [h.id]: e.target.value }))}
                       />
                       <button type="button" className={ghostBtnCls} disabled={busy === `share-${h.id}`}
-                        onClick={() => act(`share-${h.id}`,
-                          { action: "set_share", hostId: h.id, revenueSharePct: Number(shareDraft[h.id] ?? h.revenueSharePct) },
-                          "Revenue share updated.")}>
+                        onClick={() => {
+                          const v = Number(shareDraft[h.id] ?? h.revenueSharePct);
+                          if (!Number.isFinite(v) || v < 0 || v > 100) { setNotice("Share must be between 0 and 100%."); return; }
+                          act(`share-${h.id}`, { action: "set_share", hostId: h.id, revenueSharePct: v }, "Revenue share updated.");
+                        }}>
                         Save
                       </button>
                     </span>

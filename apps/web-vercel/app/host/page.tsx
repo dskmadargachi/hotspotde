@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import HostAssistant from "@/components/HostAssistant";
-import { Bell, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
-import { BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
+import { Bell, Eye, EyeOff, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
+import { Banner, BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
+import { CountUp, Reveal, Skeleton } from "@/components/motion";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
@@ -28,7 +29,7 @@ export default function HostPage() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [error, setError] = useState(""); const [errorCode, setErrorCode] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(""); const [errorCode, setErrorCode] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false); const [showPassword, setShowPassword] = useState(false);
   const configured = isSupabaseConfigured();
   // Whether the initial auth check has finished, and whether it found a
   // session. Demo figures may only be shown once we know the visitor is
@@ -146,13 +147,13 @@ export default function HostPage() {
       {userEmail && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">
           <span className="truncate">{userEmail}</span>
-          <button onClick={() => getSupabase()?.auth.signOut()} className="flex shrink-0 items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white">
+          <button onClick={() => getSupabase()?.auth.signOut()} className="hd-tap flex shrink-0 items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white hover:bg-black">
             <LogOut size={13} aria-hidden /> {t.signOut}
           </button>
         </p>
       )}
 
-      {userEmail && error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</p>}
+      {userEmail && error && <Banner key={error}>{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</Banner>}
 
       {!userEmail && (
         <Card>
@@ -160,13 +161,20 @@ export default function HostPage() {
             <h2 className="text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
             <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
             <p className="mt-3 text-sm text-ink/55">{configured ? t.loginWithHostAccount : t.supabaseNotSet}</p>
-            {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+            {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
             <label htmlFor="email" className="mt-5 block text-sm font-semibold">{t.email}</label>
             <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
             <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
-            <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
-            <PillButton disabled={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
-            {notice && <p aria-live="polite" className="mt-3 rounded-2xl bg-leaf-50 p-3 text-sm font-medium text-leaf-700">{notice}</p>}
+            <div className="relative">
+              <input id="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
+              <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+                className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
+                {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
+              </button>
+            </div>
+            <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
+            {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
             <p className="mt-4 text-center text-sm">
               <button type="button" disabled={busy} onClick={forgotPassword}
                 className="font-semibold text-ink/70 underline disabled:opacity-40">
@@ -177,30 +185,33 @@ export default function HostPage() {
         </Card>
       )}
 
-      {!s ? <p className="text-ink/50">{t.loadingDashboard}</p> : (
+      {!s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <Reveal><div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
               <Eyebrow dark>{t.earningsThisMonth}</Eyebrow>
-              <p className="mt-2 text-[28px] font-extrabold leading-none tracking-tight">₹{s.earningsMonthInr.toLocaleString("en-IN")}</p>
+              <p className="mt-2 text-[28px] font-extrabold leading-none tracking-tight"><CountUp value={s.earningsMonthInr} prefix="₹" /></p>
               <svg viewBox="0 0 100 26" className="mt-2 h-6 w-full" preserveAspectRatio="none" aria-hidden>
-                <polyline points="0,20 18,15 36,18 54,10 72,13 100,4" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
+                <polyline points="0,20 18,15 36,18 54,10 72,13 100,4" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" className="hd-draw" style={{ ["--hd-dash" as string]: 150 }} />
               </svg>
               <p className="mt-1 text-xs text-white/55">{fmt(t.todayShare, { amount: s.earningsTodayInr.toLocaleString("en-IN") })}</p>
               <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold">
-                <span aria-hidden className={`h-2 w-2 rounded-full ${s.routerOnline ? "bg-emerald-400" : "bg-red-400"}`} />
+                <span aria-hidden className="relative flex h-2 w-2">
+                  {s.routerOnline && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
+                  <span className={`relative inline-flex h-2 w-2 rounded-full ${s.routerOnline ? "bg-emerald-400" : "bg-red-400"}`} />
+                </span>
                 {t.routerWord} {s.routerOnline ? t.online : t.offline}
               </p>
             </DarkCard>
             <DarkCard className="!p-4">
               <Eyebrow dark>{t.guestsNow}</Eyebrow>
               <div className="mt-2 flex items-center gap-3">
-                <p className="text-[28px] font-bold leading-none tracking-tight">{s.guestsNow}</p>
-                <Users size={20} aria-hidden className="text-white/50" />
+                <p className="text-[28px] font-bold leading-none tracking-tight"><CountUp value={s.guestsNow} /></p>
+                <Users size={20} aria-hidden className="hd-bob text-white/50" />
               </div>
               <p className="mt-2 break-words text-xs leading-relaxed text-white/55">{s.guestIds.join(", ") || t.noGuestsYet} ({t.anonymised})</p>
             </DarkCard>
-          </div>
+          </div></Reveal>
 
           <Card>
             <div className="flex items-start justify-between gap-3">
@@ -219,7 +230,7 @@ export default function HostPage() {
               <p className="mt-2 text-center text-xs text-ink/50">{fmt(t.speedLimitPerGuest, { mbps: s.settings.speedLimitMbps })}</p>
             </Card>
             <Card className="!p-4">
-              <h2 className="flex items-center gap-1.5 text-sm font-bold"><Bell size={15} aria-hidden /> {t.alerts}</h2>
+              <h2 className="group flex items-center gap-1.5 text-sm font-bold"><Bell size={15} aria-hidden className="hd-icon-wiggle" /> {t.alerts}</h2>
               <p className="mt-2.5 text-sm leading-relaxed text-ink/60">
                 {s.routerOnline ? t.alertAllGood : t.alertRouterOffline}
               </p>
@@ -230,7 +241,7 @@ export default function HostPage() {
           <Card>
             <h2 className="flex items-center gap-2 font-bold"><MapPin size={18} aria-hidden /> {t.myLocation}</h2>
             <p className="mt-1 text-sm text-ink/55">{hostName}{s.demo ? ` · ${t.demoLocation}` : ""} · {s.routerOnline ? t.online : t.offline} ({t.liveViaRealtime})</p>
-            {notice && <p aria-live="polite" className="mt-3 rounded-2xl bg-leaf-50 p-3 text-sm font-medium text-leaf-700">{notice}</p>}
+            {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
             <div className="mt-4 flex items-center justify-between">
               <span id="sharing-label" className="font-semibold">{t.sharing} {s.settings.sharingOn ? "ON" : "OFF"}</span>
               <button type="button" role="switch" aria-checked={s.settings.sharingOn} aria-labelledby="sharing-label"
@@ -242,12 +253,14 @@ export default function HostPage() {
             <label htmlFor="speed" className="mt-5 block text-sm font-semibold">{fmt(t.guestSpeedLimit, { mbps: s.settings.speedLimitMbps })}</label>
             <input id="speed" type="range" min={1} max={50} step={1} value={s.settings.speedLimitMbps}
               onChange={(e) => setSummary({ ...s, settings: { ...s.settings, speedLimitMbps: Number(e.target.value) } })}
-              onMouseUp={() => saveSettings(s.settings)} onTouchEnd={() => saveSettings(s.settings)} className="mt-2 w-full" />
+              onPointerUp={(e) => saveSettings({ ...s.settings, speedLimitMbps: Number((e.target as HTMLInputElement).value) })}
+              onKeyUp={(e) => saveSettings({ ...s.settings, speedLimitMbps: Number((e.target as HTMLInputElement).value) })}
+              className="mt-2 w-full" />
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div><label htmlFor="open" className="text-sm font-semibold">{t.opensAt}</label>
-                <input id="open" type="time" value={s.settings.openTime} onChange={(e) => saveSettings({ ...s.settings, openTime: e.target.value })} className={inputCls} /></div>
+                <input id="open" type="time" value={s.settings.openTime} onChange={(e) => { if (e.target.value) saveSettings({ ...s.settings, openTime: e.target.value }); }} className={inputCls} /></div>
               <div><label htmlFor="close" className="text-sm font-semibold">{t.closesAt}</label>
-                <input id="close" type="time" value={s.settings.closeTime} onChange={(e) => saveSettings({ ...s.settings, closeTime: e.target.value })} className={inputCls} /></div>
+                <input id="close" type="time" value={s.settings.closeTime} onChange={(e) => { if (e.target.value) saveSettings({ ...s.settings, closeTime: e.target.value }); }} className={inputCls} /></div>
             </div>
             <p className="mt-3 text-xs text-ink/50">{t.routerApplyNote}</p>
           </Card>

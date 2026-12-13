@@ -36,8 +36,9 @@ id = "73fd36407cc54fe89a799c4ec9bd9a1a" # hotspotde-sessions, created 2026-12-13
 binding = "AI"
 
 [vars]
-PORTAL_URL = "https://portal.hotspotde.in"
-VENUE_INFO_URL = "https://portal.hotspotde.in"
+# Live portal until hotspotde.in is bought; then switch to https://portal.hotspotde.in
+PORTAL_URL = "https://hotspotde.vercel.app"
+VENUE_INFO_URL = "https://hotspotde.vercel.app"
 # WhatsApp OTP microservice, exposed via ngrok static tunnel (spare phone):
 WA_SERVICE_URL = "https://oink-filler-repackage.ngrok-free.dev"
 # Supabase project URL proxied at auth.hotspotde.in (not a secret):

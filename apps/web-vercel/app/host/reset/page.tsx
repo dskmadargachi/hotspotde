@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { CheckCircle2, Mail } from "lucide-react";
-import { Card, Eyebrow, PillButton, PillLink } from "@/components/ui";
+import { Banner, Card, Eyebrow, PillButton, PillLink } from "@/components/ui";
+import { Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt, type Dict } from "@/lib/i18n";
 
@@ -122,31 +123,31 @@ export default function ResetPasswordPage() {
 
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3.5 outline-none ring-accent/40 focus:ring-2";
   return (
-    <div className="space-y-5">
+    <div className="hd-fade-up space-y-5">
       <div className="pt-2">
         <Eyebrow>{t.hostAccount}</Eyebrow>
         <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{t.setNewPassword}</h1>
       </div>
       {phase === "done" ? (
         <Card>
-          <CheckCircle2 aria-hidden size={48} className="text-leaf-600" strokeWidth={1.8} />
+          <CheckCircle2 aria-hidden size={48} className="hd-check-pop text-leaf-600" strokeWidth={1.8} />
           <p className="mt-3 font-bold">{t.passwordChanged}</p>
           <PillLink href="/host" className="mt-4">{t.goHostDashboard}</PillLink>
         </Card>
       ) : phase === "checking" ? (
-        <Card><p className="text-sm text-ink/55">{t.resetChecking}</p></Card>
+        <div aria-busy="true" aria-label={t.resetChecking}><Skeleton className="h-44" /></div>
       ) : phase === "no-session" ? (
         <Card>
           <form onSubmit={resend}>
             <p className="text-sm leading-relaxed text-ink/55">
               {t.resetNoSessionHint}
             </p>
-            {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
-            {notice && <p aria-live="polite" className="mt-3 rounded-2xl bg-leaf-50 p-3 text-sm font-medium text-leaf-700">{notice}</p>}
+            {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
+            {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
             <label htmlFor="resend-email" className="mt-5 block text-sm font-semibold">{t.email}</label>
             <input id="resend-email" type="email" required autoComplete="email" value={resendEmail}
               onChange={(e) => setResendEmail(e.target.value)} className={inputCls} />
-            <PillButton disabled={busy} className="mt-5">
+            <PillButton loading={busy} className="mt-5">
               <Mail size={16} aria-hidden /> {busy ? t.sendingResetLink : t.sendResetLink}
             </PillButton>
           </form>
@@ -155,12 +156,12 @@ export default function ResetPasswordPage() {
         <Card>
           <form onSubmit={submit}>
             <p className="text-sm leading-relaxed text-ink/55">{email ? fmt(t.resetForEmail, { email }) : t.resetFromLink}</p>
-            {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+            {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
             <label htmlFor="new-password" className="mt-5 block text-sm font-semibold">{t.newPassword}</label>
             <input id="new-password" type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
             <label htmlFor="confirm-password" className="mt-4 block text-sm font-semibold">{t.confirmPassword}</label>
             <input id="confirm-password" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputCls} />
-            <PillButton disabled={busy} className="mt-5">{busy ? t.saving : t.savePassword}</PillButton>
+            <PillButton loading={busy} className="mt-5">{busy ? t.saving : t.savePassword}</PillButton>
           </form>
         </Card>
       )}

@@ -4,13 +4,15 @@ import { BadgeIndianRupee, MessageCircle, ShieldCheck, Store, TrendingUp, Users,
 import { Card, DarkCard, Eyebrow, PillLink } from "@/components/ui";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
+import { CountUp, Reveal } from "@/components/motion";
 
 /** Decorative Wi-Fi signal arcs radiating from a corner dot. */
 function SignalArcs({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 120" aria-hidden className={className} fill="none">
-      {[18, 36, 54, 72, 90, 108].map((r) => (
-        <circle key={r} cx="120" cy="0" r={r} stroke="currentColor" strokeWidth="7" opacity={1 - r / 140} />
+      {[18, 36, 54, 72, 90, 108].map((r, i) => (
+        <circle key={r} cx="120" cy="0" r={r} stroke="currentColor" strokeWidth="7"
+          opacity={1 - r / 140} className="hd-arc" style={{ animationDelay: `${i * 0.28}s` }} />
       ))}
       <circle cx="120" cy="0" r="6" fill="currentColor" />
     </svg>
@@ -38,7 +40,7 @@ export default function Home() {
   return (
     <div className="space-y-5">
       {/* ---------------------------------------------------------- hero */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-white p-5 shadow-card">
+      <section className="hd-fade-up relative overflow-hidden rounded-[2rem] bg-white p-5 shadow-card">
         <SignalArcs className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 text-leaf-100" />
         <div className="relative">
           <div>
@@ -69,8 +71,8 @@ export default function Home() {
 
           <ul className="mt-4 flex flex-wrap gap-2">
             {trustChips.map(({ Icon, label }) => (
-              <li key={label} className="flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1.5 text-xs font-bold text-leaf-700">
-                <Icon size={14} aria-hidden /> {label}
+              <li key={label} className="group flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1.5 text-xs font-bold text-leaf-700 transition hover:bg-leaf-100">
+                <Icon size={14} aria-hidden className="hd-icon-wiggle" /> {label}
               </li>
             ))}
           </ul>
@@ -85,7 +87,7 @@ export default function Home() {
               <Link
                 key={p.name}
                 href="/packs"
-                className={`rounded-2xl p-3 text-center transition hover:-translate-y-0.5 ${
+                className={`hd-tap rounded-2xl p-3 text-center transition hover:-translate-y-1 hover:shadow-card ${
                   p.popular ? "bg-coal text-white shadow-card" : "bg-appbg text-ink ring-1 ring-black/5"
                 }`}
               >
@@ -103,16 +105,16 @@ export default function Home() {
       </section>
 
       {/* ------------------------------------------- demo earnings card */}
-      <DarkCard className="relative overflow-hidden !p-5">
+      <Reveal><DarkCard className="relative overflow-hidden !p-5">
         <SignalArcs className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 text-white/10" />
         <div className="relative">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">{t.demoEarningsMonth}</p>
-              <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight">₹1,180</p>
+              <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight"><CountUp value={1180} prefix="₹" /></p>
             </div>
             <span className="flex shrink-0 items-center gap-1 rounded-full bg-leaf-600 px-2.5 py-1 text-[11px] font-bold text-white">
-              <TrendingUp size={13} aria-hidden /> {t.todayChip}
+              <TrendingUp size={13} aria-hidden className="hd-bob" /> {t.todayChip}
             </span>
           </div>
           <svg viewBox="0 0 100 28" className="mt-3 h-9 w-full" preserveAspectRatio="none" aria-hidden>
@@ -123,7 +125,7 @@ export default function Home() {
               </linearGradient>
             </defs>
             <polygon points="0,22 18,18 36,20 54,12 72,14 100,5 100,28 0,28" fill="url(#hero-trend-fill)" />
-            <polyline points="0,22 18,18 36,20 54,12 72,14 100,5" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <polyline points="0,22 18,18 36,20 54,12 72,14 100,5" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="hd-draw" style={{ ["--hd-dash" as string]: 160 }} />
           </svg>
           <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3.5">
             <div>
@@ -140,14 +142,14 @@ export default function Home() {
             </div>
           </div>
         </div>
-      </DarkCard>
+      </DarkCard></Reveal>
 
-      <Card>
+      <Reveal delay={60}><Card>
         <h2 className="text-lg font-extrabold tracking-tight">{t.howItWorks}</h2>
         <ol className="mt-4 space-y-4">
           {steps.map(({ Icon, title, text }, i) => (
             <li key={title} className="flex gap-3.5">
-              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-leaf-50 text-leaf-600"><Icon size={19} /></span>
+              <span aria-hidden className="group grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-leaf-50 text-leaf-600"><Icon size={19} className={i === 0 ? "hd-arc" : "hd-icon-wiggle"} /></span>
               <div>
                 <p className="text-sm font-bold">{i + 1}. {title}</p>
                 <p className="mt-0.5 text-sm leading-relaxed text-ink/60">{text}</p>
@@ -155,9 +157,9 @@ export default function Home() {
             </li>
           ))}
         </ol>
-      </Card>
+      </Card></Reveal>
 
-      <section aria-label={t.packsHeading} className="space-y-3">
+      <Reveal delay={60}><section aria-label={t.packsHeading} className="space-y-3">
         <h2 className="text-lg font-extrabold tracking-tight">{t.packsHeading}</h2>
         {packs.map((p) => (
           <Card key={p.name} className="!p-4">
@@ -171,17 +173,17 @@ export default function Home() {
           </Card>
         ))}
         <PillLink href="/packs">{t.seeAllPacks}</PillLink>
-      </section>
+      </section></Reveal>
 
-      <DarkCard>
-        <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-white"><Store size={20} /></span>
+      <Reveal delay={60}><DarkCard>
+        <span aria-hidden className="hd-float-slow grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-white"><Store size={20} /></span>
         <h2 className="mt-3 text-lg font-extrabold tracking-tight">{t.hostPitchTitle}</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-white/70">{t.hostPitchText}</p>
         <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
           <ShieldCheck size={15} aria-hidden /> {t.hostPitchTrust}
         </p>
         <PillLink href="/host" light className="mt-4">{t.openHostDashboard}</PillLink>
-      </DarkCard>
+      </DarkCard></Reveal>
     </div>
   );
 }

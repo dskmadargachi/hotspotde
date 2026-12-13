@@ -14,8 +14,8 @@ export default function Logo({ size = 40 }: { size?: number }) {
       <path d="M14 30 L32 15 L50 30" fill="none" stroke="#ffffff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M19 28 V46 a3 3 0 0 0 3 3 h20 a3 3 0 0 0 3-3 V28" fill="none" stroke="#ffffff" strokeWidth="4.5" strokeLinecap="round" />
       {/* Wi-Fi arcs inside the house */}
-      <path d="M24.5 35.5 a10.5 10.5 0 0 1 15 0" fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" />
-      <path d="M27.8 40 a6 6 0 0 1 8.4 0" fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" />
+      <path className="hd-arc" style={{ animationDelay: "0.5s" }} d="M24.5 35.5 a10.5 10.5 0 0 1 15 0" fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" />
+      <path className="hd-arc" style={{ animationDelay: "0.25s" }} d="M27.8 40 a6 6 0 0 1 8.4 0" fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" />
       <circle cx="32" cy="44.5" r="2.6" fill="#22c55e" />
       {/* rupee coin: earnings from sharing */}
       <circle cx="49" cy="49" r="10" fill="#16a34a" stroke="#0c0e12" strokeWidth="2.5" />

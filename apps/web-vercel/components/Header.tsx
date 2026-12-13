@@ -24,11 +24,11 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="py-3.5">
+    <header className="sticky top-0 z-40 -mx-4 px-4 py-3.5 backdrop-blur-md [background:linear-gradient(180deg,rgba(244,246,249,.92),rgba(244,246,249,.65))]">
       {/* One line on every page: logo + "Hotspot De" name, the minimized
           language dropdown, and the Dashboard / Owner-login pill. */}
       <div className="flex items-center justify-between gap-1.5">
-        <Link href="/" aria-label="Hotspot De" className="flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
+        <Link href="/" aria-label="Hotspot De" className="group hd-tap flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
           <Logo size={34} />
           <span className="whitespace-nowrap text-[15px]">Hotspot De</span>
         </Link>
@@ -38,7 +38,7 @@ export default function Header() {
             <Store size={14} aria-hidden /> {t.ownerLogin}
           </span>
         ) : (
-          <Link href="/host" className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-2.5 py-2 text-xs font-semibold text-white shadow-soft">
+          <Link href="/host" className="hd-tap flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-2.5 py-2 text-xs font-semibold text-white shadow-soft hover:bg-black">
             {signedIn
               ? <><LayoutDashboard size={14} aria-hidden /> {t.ownerDashboard}</>
               : <><Store size={14} aria-hidden /> {t.ownerLogin}</>}
@@ -52,9 +52,8 @@ export default function Header() {
 export function Footer() {
   const { t } = useLang();
   return (
-    <footer className="pb-28 text-center text-[11px] leading-relaxed text-ink/45">
-      Hotspot De · hotspotde.in · {t.footerLine}
-      <br />{t.support}: support@hotspotde.in
+    <footer className="pb-6 pt-2 text-center text-[11px] leading-relaxed text-ink/45">
+      Hotspot De · {t.footerLine}
     </footer>
   );
 }

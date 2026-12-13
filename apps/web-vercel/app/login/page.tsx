@@ -5,9 +5,10 @@ import { useLang } from "@/components/LanguageProvider";
 import { friendlyCaught, friendlyError } from "@/lib/errors";
 import { PACKS, type PackId } from "@/lib/packs";
 import { CheckCircle2, Store } from "lucide-react";
-import { Card, DemoBadge, Eyebrow, PillButton } from "@/components/ui";
+import { Banner, Card, DemoBadge, Eyebrow, PillButton } from "@/components/ui";
+import { Skeleton } from "@/components/motion";
 
-const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.hotspotde.in").replace(/\/$/, "");
+const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
 const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 type Step = "phone" | "otp" | "pack" | "done";
 
@@ -17,7 +18,7 @@ function LoginInner() {
   const { lang, t } = useLang();
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
-  const [guestToken, setGuestToken] = useState(""); const [packId, setPackId] = useState<PackId>("hour1");
+  const [guestToken, setGuestToken] = useState(""); const [packId, setPackId] = useState<PackId>("hour5");
   const [upiId, setUpiId] = useState(""); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendIn, setResendIn] = useState(0); // seconds until OTP resend is allowed (1/min)
@@ -67,6 +68,7 @@ function LoginInner() {
 
   async function checkout(e: React.FormEvent) {
     e.preventDefault(); setError("");
+    if (upiId.trim() && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId.trim())) { setError(t.invalidUpi); return; }
     if (!DEMO && !sessionId) { setError(friendlyError("session_not_found", lang)); return; }
     if (!DEMO && !guestToken) { setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
     setBusy(true);
@@ -86,6 +88,7 @@ function LoginInner() {
         if (data.paymentRef) paymentRef = data.paymentRef;
       }
       setSecondsLeft(pack.durationMinutes * 60); setStep("done");
+      if (timer.current) clearInterval(timer.current);
       timer.current = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
@@ -95,7 +98,7 @@ function LoginInner() {
   const inputCls = "w-full rounded-2xl bg-appbg px-4 py-3.5 text-lg font-medium tracking-wide outline-none ring-accent/40 focus:ring-2";
 
   return (
-    <div className="space-y-5">
+    <div className="hd-fade-up space-y-5">
       <div className="flex items-start justify-between gap-3 pt-2">
         <div>
           <Eyebrow>{t.tagline}</Eyebrow>
@@ -103,31 +106,37 @@ function LoginInner() {
         </div>
       </div>
       {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
-      {!sessionId && !DEMO && <p role="alert" className="rounded-3xl bg-amber-50 p-4 text-sm font-medium text-amber-800 ring-1 ring-amber-200">{t.sessionMissing}</p>}
-      {error && <p role="alert" className="rounded-3xl bg-red-50 p-4 text-sm font-medium text-red-700 ring-1 ring-red-200">{error}</p>}
+      {!sessionId && !DEMO && <Banner tone="warn">{t.sessionMissing}</Banner>}
+      {error && <Banner key={error}>{error}</Banner>}
 
       <Card>
+        <div key={step} className="hd-fade-up">
         {step === "phone" && (
           <form onSubmit={requestOtp} noValidate>
             <h2 className="text-lg font-bold tracking-tight">{t.enterMobile}</h2><p className="mt-1 text-sm text-ink/55">{t.mobileHint}</p>
             <label htmlFor="phone" className="mt-5 block text-sm font-semibold">{t.mobileLabel}</label>
             <div className="mt-1.5 flex items-center gap-2"><span className="rounded-2xl bg-appbg px-3.5 py-3.5 font-bold">+91</span>
-              <input id="phone" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone}
+              <input id="phone" autoFocus inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} placeholder="98765 43210" className={inputCls} aria-invalid={phone.length > 0 && !validPhone} /></div>
-            <PillButton disabled={busy} className="mt-5">{busy ? t.sending : t.sendOtp}</PillButton>
+            <PillButton loading={busy} className="mt-5">{busy ? t.sending : t.sendOtp}</PillButton>
           </form>
         )}
         {step === "otp" && (
           <form onSubmit={verifyOtp} noValidate>
             <h2 className="text-lg font-bold tracking-tight">{t.enterOtp}</h2><p className="mt-1 text-sm text-ink/55">{t.otpHint} (+91 {phone})</p>
             <label htmlFor="otp" className="mt-5 block text-sm font-semibold">{t.otpLabel}</label>
-            <input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+            <input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="••••••" className={`${inputCls} mt-1.5 text-center text-2xl tracking-[0.5em]`} />
-            <PillButton disabled={busy} className="mt-5">{busy ? t.verifying : t.verify}</PillButton>
+            <PillButton loading={busy} className="mt-5">{busy ? t.verifying : t.verify}</PillButton>
             <div className="mt-4 flex justify-between text-sm font-semibold">
               <button type="button" className="text-ink/70 underline" onClick={() => setStep("phone")}>{t.changeNumber}</button>
               <button type="button" disabled={busy || resendIn > 0} className="text-ink/70 underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline" onClick={() => requestOtp()}>{resendIn > 0 ? `${t.resend} (${resendIn}s)` : t.resend}</button>
             </div>
+            {resendIn > 0 && (
+              <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-appbg">
+                <div className="hd-progress-anim h-full rounded-full bg-leaf-500" style={{ width: `${(resendIn / 60) * 100}%` }} />
+              </div>
+            )}
           </form>
         )}
         {step === "pack" && (
@@ -135,11 +144,11 @@ function LoginInner() {
             <h2 className="text-lg font-bold tracking-tight">{t.choosePack}</h2>
             <fieldset className="mt-4 space-y-2.5"><legend className="sr-only">{t.choosePack}</legend>
               {PACKS.map((p) => (
-                <label key={p.id} className={`flex cursor-pointer items-center justify-between rounded-3xl p-4 transition ${packId === p.id ? "bg-coal text-white shadow-card" : "bg-appbg"}`}>
+                <label key={p.id} className={`hd-tap flex cursor-pointer items-center justify-between rounded-3xl p-4 transition-all duration-300 ${packId === p.id ? "scale-[1.015] bg-coal text-white shadow-card ring-2 ring-leaf-500/60" : "bg-appbg hover:bg-leaf-50"}`}>
                   <span className="flex items-center gap-3">
-                    <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#2f6bff]" />
+                    <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#16a34a]" />
                     <span><span className="font-bold">{t[p.labelKey]}{p.subKey ? ` · ${t[p.subKey]}` : ""}</span>
-                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t.unlimited}{p.id === "hour1" ? ` · ${t.mostPopular}` : ""}</span></span>
+                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t.unlimited}{p.id === "hour5" ? ` · ${t.mostPopular}` : ""}</span></span>
                   </span>
                   <span className="text-xl font-bold tracking-tight">{p.priceInr === 0 ? "₹0" : `₹${p.priceInr}`}</span>
                 </label>
@@ -150,28 +159,29 @@ function LoginInner() {
               <label htmlFor="upi" className="mt-2 block text-sm font-semibold">{t.upiId}</label>
               <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1.5 text-base`} autoComplete="off" />
             </>)}
-            <PillButton disabled={busy} className="mt-5">{busy ? t.processing : pack.priceInr === 0 ? t.startFree : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
+            <PillButton loading={busy} className="mt-5">{busy ? t.processing : pack.priceInr === 0 ? t.startFree : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
           </form>
         )}
         {step === "done" && (
           <div className="py-2 text-center" aria-live="polite">
-            <CheckCircle2 aria-hidden size={56} className="mx-auto text-leaf-600" strokeWidth={1.8} />
+            <CheckCircle2 aria-hidden size={56} className="hd-check-pop mx-auto text-leaf-600" strokeWidth={1.8} />
             <h2 className="mt-3 text-xl font-bold tracking-tight">{t.connected}</h2>
             <p className="mt-1 text-sm text-ink/55">{t.connectedHint}</p>
             <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink/45">{t.timeLeft}</p>
             <p className="mt-1 font-mono text-4xl font-bold tabular-nums tracking-tight">{mmss}</p>
           </div>
         )}
+        </div>
       </Card>
       <p className="px-2 text-center text-xs leading-relaxed text-ink/50">{t.terms}</p>
       <p className="text-center">
-        <a href="/host" className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-soft">
-          <Store size={15} aria-hidden /> {t.hostLink.replace(" →", "")}
+        <a href="/host" className="group hd-tap inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-semibold shadow-soft">
+          <Store size={15} aria-hidden className="hd-icon-wiggle" /> {t.hostLink.replace(" →", "")}
         </a>
       </p>
     </div>
   );
 }
 export default function LoginPage() {
-  return <Suspense fallback={<p className="pt-10 text-center text-ink/50">Loading…</p>}><LoginInner /></Suspense>;
+  return <Suspense fallback={<div className="space-y-5 pt-2" aria-busy="true"><Skeleton className="h-16" /><Skeleton className="h-64" /></div>}><LoginInner /></Suspense>;
 }

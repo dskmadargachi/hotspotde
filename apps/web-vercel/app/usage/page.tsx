@@ -3,11 +3,12 @@ import { MapPin, Package, ReceiptIndianRupee } from "lucide-react";
 import { BarChart, Card, DemoBadge, Eyebrow, PageHead } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
+import { Reveal } from "@/components/motion";
 
 function Row({ Icon, name, when, right, status, statusActive }: { Icon: typeof Package; name: string; when: string; right?: string; status?: string; statusActive?: boolean }) {
   return (
-    <li className="flex items-center gap-3 py-3">
-      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-appbg text-coal"><Icon size={16} /></span>
+    <li className="group flex items-center gap-3 rounded-2xl px-1 py-3 transition hover:bg-appbg/60">
+      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-appbg text-coal"><Icon size={16} className="hd-icon-wiggle" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{name}</span>
         <span className="block text-xs text-ink/50">{when}</span>
@@ -35,7 +36,7 @@ export default function UsagePage() {
     { name: t.demoNeighbourHome, when: t.when3DaysAgo },
   ];
   return (
-    <div className="space-y-5">
+    <div className="hd-fade-up space-y-5">
       <PageHead eyebrow="Hotspot De" title={t.navUsage} right={<DemoBadge label={t.demoWord} />} />
 
       <Card>

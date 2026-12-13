@@ -8,7 +8,7 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 export const metadata: Metadata = {
   title: "Hotspot De — Community Wi-Fi",
   description: "Affordable community Wi-Fi by your neighbours. ₹5/hour, ₹10/day. Login with WhatsApp OTP.",
-  metadataBase: new URL("https://portal.hotspotde.in"),
+  metadataBase: new URL("https://hotspotde.vercel.app"),
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#171a21", viewportFit: "cover" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

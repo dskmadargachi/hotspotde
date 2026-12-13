@@ -1,14 +1,24 @@
 "use client";
-import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { LogOut, ShieldCheck, Store } from "lucide-react";
 import { Card, DemoBadge, PageHead, PillLink } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
+import { getSupabase } from "@/lib/supabase";
+import { Reveal, Spinner } from "@/components/motion";
 
 export default function SettingsPage() {
   const { t } = useLang();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  async function logOut() {
+    setSigningOut(true);
+    try { await getSupabase()?.auth.signOut(); } catch { /* still leave */ }
+    router.push("/login");
+  }
   return (
-    <div className="space-y-5">
+    <div className="hd-fade-up space-y-5">
       <PageHead eyebrow="Hotspot De" title={t.navSettings} right={<DemoBadge label={t.demoWord} />} />
 
       <Card>
@@ -31,9 +41,10 @@ export default function SettingsPage() {
         <p className="mt-1.5 text-sm leading-relaxed text-ink/60">{t.privacyText}</p>
       </Card>
 
-      <Link href="/login" className="flex items-center justify-center gap-2 rounded-full bg-white py-3.5 text-sm font-semibold text-red-600 shadow-soft">
-        <LogOut size={16} aria-hidden /> {t.logOut}
-      </Link>
+      <button type="button" onClick={logOut} disabled={signingOut} aria-busy={signingOut}
+        className="group hd-tap flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-sm font-semibold text-red-600 shadow-soft disabled:opacity-50">
+        {signingOut ? <Spinner /> : <LogOut size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5" />} {t.logOut}
+      </button>
     </div>
   );
 }

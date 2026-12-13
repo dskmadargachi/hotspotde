@@ -47,9 +47,9 @@ export default function LanguageSwitcher(_props?: {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-2 text-xs font-semibold text-ink shadow-soft"
+        className="hd-tap flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-2 text-xs font-semibold text-ink shadow-soft"
       >
-        <Globe size={14} aria-hidden className="text-ink/60" />
+        <Globe size={14} aria-hidden className={`text-ink/60 transition-transform duration-500 ${open ? "rotate-180" : ""}`} />
         {SHORT_LABEL[lang]}
         <ChevronDown
           size={13}
@@ -61,7 +61,7 @@ export default function LanguageSwitcher(_props?: {
         <div
           role="menu"
           aria-label={t.language}
-          className="absolute right-0 top-full z-50 mt-2 w-36 overflow-hidden rounded-2xl bg-white p-1 shadow-soft ring-1 ring-black/5"
+          className="hd-slide-down absolute right-0 top-full z-50 mt-2 w-36 overflow-hidden rounded-2xl bg-white p-1 shadow-soft ring-1 ring-black/5"
         >
           {LANGS.map((l) => (
             <button
