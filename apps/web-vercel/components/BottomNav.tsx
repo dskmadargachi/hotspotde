@@ -26,7 +26,6 @@ const ITEMS: Record<Role, Item[]> = {
   admin: [
     { href: "/admin", labelKey: "adminPanel", Icon: ShieldCheck },
     { href: "/host", labelKey: "ownerDashboard", Icon: LayoutDashboard },
-    { href: "/", labelKey: "navHome", Icon: Home },
     { href: "/settings", labelKey: "navSettings", Icon: Settings },
   ],
 };
