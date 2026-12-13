@@ -46,7 +46,7 @@ const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const fmtDateTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
-const PACK_LABEL: Record<string, string> = { free15: "Free 15 min", hour5: "₹5 · 1 hour", day10: "₹10 · 1 day" };
+const PACK_LABEL: Record<string, string> = { trial10: "Free trial · 10 min", gb1: "1 GB · ₹5", gb2: "2 GB · ₹10", gb3: "3 GB · ₹15", gb10: "10 GB · ₹45", free15: "Free 15 min (old)", hour5: "₹5 · 1 hour (old)", day10: "₹10 · 1 day (old)" };
 
 function StatusPill({ status }: { status: string | null }) {
   const s = status ?? "—";

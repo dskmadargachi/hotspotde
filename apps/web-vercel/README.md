@@ -8,7 +8,7 @@ Next.js (App Router, TypeScript, Tailwind) frontend + server route handlers for
 |---|---|
 | `/` | Landing page (packs, how it works, host pitch) |
 | `/login?session=<uuid>` | Guest captive portal: EN/Hindi/Bengali, WhatsApp OTP via edge API, pack selection, mock UPI checkout, `POST /nds/approve` |
-| `/host` | Host dashboard: Supabase Auth login, live router status (Supabase Realtime on `routers`), anonymised guests, 30% earnings, payouts, sharing/speed/hours controls, Gemini assistant widget |
+| `/host` | Host dashboard: Supabase Auth login, live router status (Supabase Realtime on `routers`), anonymised guests, 50% earnings, payouts, sharing/speed/hours controls, Gemini assistant widget |
 | `GET /api/host/summary` | Neon-backed summary (Supabase JWT verified); clearly-marked demo JSON when unconfigured |
 | `POST /api/host/settings` | Persist sharing/speed/hours to Neon `hosts` |
 | `POST /api/ai/host-assistant` | Gemini `gemini-2.5-flash` Hinglish/English assistant (key server-side only) |
@@ -21,7 +21,7 @@ Next.js (App Router, TypeScript, Tailwind) frontend + server route handlers for
 3. `POST /nds/approve {sessionId, packId, paymentRef}` with `Authorization: Bearer <guestToken>`
    → worker queues `rhid` in KV for OpenWrt `authmon`; RFC 8908 `/captive-api` flips to connected.
 
-Packs: `free15` ₹0/15 min · `hour1` ₹5/1 hr · `day1` ₹10/1 day.
+Packs (data-based, 30 Mbps): `trial10` ₹0/10 min · `gb1` ₹5/1 GB · `gb2` ₹10/2 GB · `gb3` ₹15/3 GB (24 h validity) · `gb10` ₹45/10 GB (7 days, 10% off). Host share 50%.
 
 ## Local dev
 ```bash

@@ -12,6 +12,7 @@ type Summary = {
   demo?: boolean; hostName: string; routerOnline: boolean; routerId?: string;
   guestsNow: number; guestIds: string[]; earningsTodayInr: number; earningsMonthInr: number;
   payouts: { id: string; period: string; amountInr: number; status: string; upiRef?: string }[];
+  revenueSharePct?: number;
   settings: { sharingOn: boolean; speedLimitMbps: number; openTime: string; closeTime: string };
 };
 const DEMO_SUMMARY: Summary = {
@@ -21,7 +22,8 @@ const DEMO_SUMMARY: Summary = {
     { id: "p1", period: "Nov 2026", amountInr: 1045, status: "paid", upiRef: "UPI/DEMO123" },
     { id: "p2", period: "Oct 2026", amountInr: 890, status: "paid", upiRef: "UPI/DEMO098" },
   ],
-  settings: { sharingOn: true, speedLimitMbps: 10, openTime: "07:00", closeTime: "23:00" },
+  revenueSharePct: 50,
+  settings: { sharingOn: true, speedLimitMbps: 30, openTime: "07:00", closeTime: "23:00" },
 };
 
 export default function HostPage() {
@@ -294,13 +296,13 @@ export default function HostPage() {
             <h2 className="sr-only">{t.profile}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
               <div className="flex justify-between"><dt className="text-ink/55">{t.name}</dt><dd className="font-semibold">{hostName}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">{t.revenueShare}</dt><dd className="font-semibold">30%</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">{t.revenueShare}</dt><dd className="font-semibold">{s.revenueSharePct ?? 50}%</dd></div>
               <div className="flex justify-between"><dt className="text-ink/55">{t.payout}</dt><dd className="font-semibold">{t.monthlyToUpi}</dd></div>
               <div className="flex justify-between"><dt className="text-ink/55">{t.sharingHours}</dt><dd className="font-semibold">{s.settings.openTime} – {s.settings.closeTime}</dd></div>
             </dl>
           </Card>
 
-          <HostAssistant context={`Host: ${s.hostName}. Router ${s.routerOnline ? "online" : "offline"}. Guests now: ${s.guestsNow}. Earnings today ₹${s.earningsTodayInr}, this month ₹${s.earningsMonthInr} (30% share). Sharing ${s.settings.sharingOn ? "on" : "off"}, speed limit ${s.settings.speedLimitMbps} Mbps, hours ${s.settings.openTime}-${s.settings.closeTime}.`} />
+          <HostAssistant context={`Host: ${s.hostName}. Router ${s.routerOnline ? "online" : "offline"}. Guests now: ${s.guestsNow}. Earnings today ₹${s.earningsTodayInr}, this month ₹${s.earningsMonthInr} (${s.revenueSharePct ?? 50}% share). Sharing ${s.settings.sharingOn ? "on" : "off"}, speed limit ${s.settings.speedLimitMbps} Mbps, hours ${s.settings.openTime}-${s.settings.closeTime}.`} />
         </>
       )}
     </div>

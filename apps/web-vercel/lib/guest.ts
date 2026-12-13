@@ -14,6 +14,8 @@ export type GuestPackSession = {
   secondsRemaining: number;
   durationSec: number | null;
   downloadKbps: number | null;
+  dataLimitBytes: number | null;
+  bytesLeft: number | null;
   bytesUsed: number;
   location: string | null;
   paid: boolean;

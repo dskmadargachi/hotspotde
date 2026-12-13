@@ -26,10 +26,12 @@ function Row({ Icon, name, when, right, status, statusActive }: { Icon: typeof P
 }
 
 function packName(t: Dict, s: GuestPackSession): string {
-  if (s.packId === "free15") return t.free;
-  if (s.packId === "hour5") return `${t.hour} · ₹5`;
-  if (s.packId === "day10") return `${t.day} · ₹10`;
-  return s.packLabel;
+  if (s.packId === "trial10") return t.free;
+  if (s.packId === "gb1") return `${t.gb1} · ₹5`;
+  if (s.packId === "gb2") return `${t.gb2} · ₹10`;
+  if (s.packId === "gb3") return `${t.gb3} · ₹15`;
+  if (s.packId === "gb10") return `${t.gb10} · ₹45`;
+  return s.packLabel; // legacy pack rows keep their old label
 }
 
 export default function UsagePage() {

@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     // Anonymised guests only: short hash prefix, never raw phone numbers.
     const active = await sql`SELECT LEFT(md5(COALESCE(phone_hash, id::text)), 4) AS anon
       FROM guest_sessions WHERE host_id = ${hostId} AND status IN ('approved','active') AND expires_at > now() LIMIT 50`;
-    // host_share_paise is materialised at approval time (30% share); convert to INR.
+    // host_share_paise is materialised at approval time (host's revenue_share_pct, default 50%); convert to INR.
     const earn = await sql`SELECT
         COALESCE(SUM(host_share_paise) FILTER (WHERE created_at::date = CURRENT_DATE),0) AS today,
         COALESCE(SUM(host_share_paise) FILTER (WHERE date_trunc('month',created_at) = date_trunc('month',now())),0) AS month
@@ -32,6 +32,7 @@ export async function GET(req: Request) {
     const hours = (host.operating_hours ?? {}) as Record<string, unknown>;
     return Response.json({
       demo: false, hostName: host.full_name ?? user.email,
+      revenueSharePct: Number(host.revenue_share_pct ?? 50),
       routerId: (routerRows[0] as Record<string,unknown>)?.id ?? undefined,
       routerOnline: (routerRows[0] as Record<string,unknown>)?.status === "online",
       guestsNow: active.length, guestIds: active.map((r) => `guest-${(r as Record<string,unknown>).anon}`),
@@ -41,7 +42,7 @@ export async function GET(req: Request) {
         amountInr: Math.round(Number(r.host_share_paise ?? 0) / 100),
         status: String(r.status ?? "pending"), upiRef: r.upi_ref ? String(r.upi_ref) : undefined }; }),
       settings: { sharingOn: Boolean(host.sharing_enabled ?? true),
-        speedLimitMbps: Math.max(1, Math.round(Number(host.speed_limit_kbps ?? 5120) / 1024)),
+        speedLimitMbps: Math.max(1, Math.round(Number(host.speed_limit_kbps ?? 30720) / 1024)),
         openTime: String(hours.start ?? "06:00").slice(0,5), closeTime: String(hours.end ?? "23:00").slice(0,5) },
     });
   } catch (e) { console.error("host summary", e); return jsonError("Could not load host summary", 500, "summary_failed"); }

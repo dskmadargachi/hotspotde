@@ -81,6 +81,33 @@ export async function markOtpUsed(env: Env, phone: string, row: OtpRow): Promise
   await sql`UPDATE otp_codes SET used_at = now() WHERE id = ${row.id}::uuid`;
 }
 
+let packSchemaReady: Promise<void> | null = null;
+/** One-time (per isolate) schema alignment for data packs: quota/speed
+ *  columns + pack_id check allowing new ids (legacy ids kept for old rows).
+ *  Mirrors database/migrations/2026-12-13-data-packs.sql. */
+export function ensurePackSchema(env: Env): Promise<void> {
+  const sql = getSql(env);
+  if (!sql) return Promise.resolve();
+  packSchemaReady ??= (async () => {
+    await sql`ALTER TABLE guest_sessions ADD COLUMN IF NOT EXISTS data_limit_bytes BIGINT`;
+    await sql`ALTER TABLE guest_sessions ADD COLUMN IF NOT EXISTS speed_kbps INTEGER`;
+    await sql`
+      DO $$
+      DECLARE c record;
+      BEGIN
+        FOR c IN SELECT conname FROM pg_constraint
+          WHERE conrelid = 'guest_sessions'::regclass AND contype = 'c'
+            AND pg_get_constraintdef(oid) LIKE '%pack_id%'
+        LOOP
+          EXECUTE format('ALTER TABLE guest_sessions DROP CONSTRAINT %I', c.conname);
+        END LOOP;
+        ALTER TABLE guest_sessions ADD CONSTRAINT guest_sessions_pack_id_check
+          CHECK (pack_id IN ('trial10','gb1','gb2','gb3','gb10','free15','hour5','day10'));
+      END $$`;
+  })().catch((err) => { packSchemaReady = null; throw err; });
+  return packSchemaReady;
+}
+
 export interface GuestSessionInsert {
   sessionId: string;
   phoneHash: string;
@@ -92,31 +119,41 @@ export interface GuestSessionInsert {
   rhid?: string;
   amountInr: number;
   expiresAt: Date;
+  dataLimitBytes: number | null;
+  speedKbps: number;
 }
 
 /** Returns true if a row was written, false if DB is unconfigured (dev). Throws on DB error. */
 export async function insertGuestSession(env: Env, s: GuestSessionInsert): Promise<boolean> {
   const sql = getSql(env);
   if (!sql) return false;
+  await ensurePackSchema(env);
   // Attribute the session to a host/router via the openNDS gateway id (if registered).
   const routers = (await sql`
-    SELECT id::text AS id, host_id::text AS host_id FROM routers WHERE gateway_id = ${s.gateway} LIMIT 1`
-  ) as { id: string; host_id: string }[];
+    SELECT r.id::text AS id, r.host_id::text AS host_id, h.revenue_share_pct
+    FROM routers r LEFT JOIN hosts h ON h.id = r.host_id
+    WHERE r.gateway_id = ${s.gateway} LIMIT 1`
+  ) as { id: string; host_id: string; revenue_share_pct: string | number | null }[];
   const amountPaise = Math.round(s.amountInr * 100);
-  const hostSharePaise = Math.round(amountPaise * 0.3); // 30% host revenue share
+  // Host revenue share: per-host setting, default 50%.
+  const sharePct = Number(routers[0]?.revenue_share_pct ?? 50);
+  const hostSharePaise = Math.round(amountPaise * (Number.isFinite(sharePct) ? sharePct : 50) / 100);
   const clientMacHash = s.clientMac ? await sha256Hex(s.clientMac.toLowerCase()) : null;
   await sql`
     INSERT INTO guest_sessions
       (portal_session_id, host_id, router_id, gateway_id, phone_hash, client_mac_hash, rhid,
-       pack_id, payment_ref, amount_paise, host_share_paise, status, started_at, expires_at)
+       pack_id, payment_ref, amount_paise, host_share_paise, status, started_at, expires_at,
+       data_limit_bytes, speed_kbps)
     VALUES
       (${s.sessionId}, ${routers[0]?.host_id ?? null}::uuid, ${routers[0]?.id ?? null}::uuid,
        ${s.gateway}, ${s.phoneHash}, ${clientMacHash}, ${s.rhid ?? null},
        ${s.packId}, ${s.paymentRef}, ${amountPaise}, ${hostSharePaise}, 'approved',
-       now(), ${s.expiresAt.toISOString()})
+       now(), ${s.expiresAt.toISOString()}, ${s.dataLimitBytes}, ${s.speedKbps})
     ON CONFLICT (portal_session_id) DO UPDATE
       SET status = 'approved', pack_id = EXCLUDED.pack_id,
-          payment_ref = EXCLUDED.payment_ref, expires_at = EXCLUDED.expires_at`;
+          payment_ref = EXCLUDED.payment_ref, expires_at = EXCLUDED.expires_at,
+          amount_paise = EXCLUDED.amount_paise, host_share_paise = EXCLUDED.host_share_paise,
+          data_limit_bytes = EXCLUDED.data_limit_bytes, speed_kbps = EXCLUDED.speed_kbps`;
   return true;
 }
 
@@ -128,6 +165,8 @@ export interface GuestSessionRow {
   expires_at: string | null;
   bytes_up: string;
   bytes_down: string;
+  data_limit_bytes: string | null;
+  speed_kbps: number | null;
   payment_ref: string | null;
   location_label: string | null;
   router_name: string | null;
@@ -139,9 +178,11 @@ export interface GuestSessionRow {
 export async function guestSessions(env: Env, phoneHash: string): Promise<GuestSessionRow[] | null> {
   const sql = getSql(env);
   if (!sql) return null;
+  await ensurePackSchema(env);
   const rows = (await sql`
     SELECT gs.pack_id, gs.amount_paise, gs.status, gs.started_at, gs.expires_at,
            gs.bytes_up::text AS bytes_up, gs.bytes_down::text AS bytes_down,
+           gs.data_limit_bytes::text AS data_limit_bytes, gs.speed_kbps,
            gs.payment_ref, gs.created_at,
            r.location_label, r.name AS router_name
     FROM guest_sessions gs

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowRight, BadgeIndianRupee, EyeOff, Gauge, MessageCircle, PlugZap, ShieldCheck, SlidersHorizontal, Store, Wallet, Wifi } from "lucide-react";
 import { Card, DarkCard, PillLink } from "@/components/ui";
 import { useRole } from "@/components/RoleProvider";
-import { Skeleton } from "@/components/motion";
+import { CountUp, Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
 import { Reveal } from "@/components/motion";
 
@@ -13,14 +13,16 @@ export default function Home() {
   const { role, guestPhone } = useRole();
   const packs = [
     { name: t.free, price: "₹0", detail: t.packFreeDetail, forWho: t.packForWhoFree },
-    { name: t.hour, price: "₹5", detail: t.packHourDetail, forWho: t.packForWhoHour, popular: true },
-    { name: t.day, price: "₹10", detail: t.packDayDetail, forWho: t.packForWhoDay },
+    { name: t.gb1, price: "₹5", detail: t.packHourDetail, forWho: t.packForWhoGb1 },
+    { name: t.gb2, price: "₹10", detail: t.packDayDetail, forWho: t.packForWhoGb2, popular: true },
+    { name: t.gb3, price: "₹15", detail: `3 GB · 30 Mbps · ${t.useWithin24h}`, forWho: t.packForWhoGb3 },
+    { name: t.gb10, price: "₹45", detail: `10 GB · 30 Mbps · ${t.useWithin7d} · ${t.bestValue}`, forWho: t.packForWhoGb10 },
   ];
   const [mode, setMode] = useState<"share" | "connect">("connect");
   const [guests, setGuests] = useState(20);
   const [price, setPrice] = useState(10);
   const [days, setDays] = useState(26);
-  const estimate = Math.round(guests * price * days * 0.3);
+  const estimate = Math.round(guests * price * days * 0.5); // 50% host share
   const steps = mode === "share" ? [
     { Icon: PlugZap, title: t.shareStep1T, text: t.shareStep1X },
     { Icon: SlidersHorizontal, title: t.shareStep2T, text: t.shareStep2X },
@@ -126,6 +128,33 @@ export default function Home() {
         ))}
         <PillLink href="/packs">{t.seeAllPacks}</PillLink>
       </section></Reveal>}
+
+      {/* Host earnings preview: one clean card, example clearly labelled,
+          no floating chips or overlapping elements. */}
+      <Reveal delay={60}><section aria-label={t.navEarnings} className="px-1">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.calcEyebrow}</p>
+        <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{t.earningsThisMonth}</h2>
+        <DarkCard className="mt-4 !p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-white/60">{t.earningsThisMonth} · {t.exampleWord}</p>
+              <p className="mt-1 text-[36px] font-extrabold leading-none tracking-tight"><CountUp value={2600} prefix="₹" /></p>
+            </div>
+            <span className="flex shrink-0 items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-emerald-400" />{t.sharingOn}
+            </span>
+          </div>
+          <svg viewBox="0 0 100 32" className="mt-4 h-16 w-full" role="img" aria-label={t.earningsTrend} preserveAspectRatio="none">
+            <polygon points="0,26 16,21 32,23 48,15 64,17 80,9 100,4 100,32 0,32" fill="#22c55e" opacity="0.18" />
+            <polyline points="0,26 16,21 32,23 48,15 64,17 80,9 100,4" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="hd-draw" style={{ ["--hd-dash" as string]: 160 }} />
+          </svg>
+          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
+            <div><p className="text-xs text-white/50">{t.guestsNow}</p><p className="mt-0.5 text-lg font-extrabold">3</p></div>
+            <div><p className="text-xs text-white/50">{t.sharedData}</p><p className="mt-0.5 text-lg font-extrabold">42 GB</p></div>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-white/55">{t.earningsExampleNote}</p>
+        </DarkCard>
+      </section></Reveal>
 
       <Reveal delay={60}><section className="px-1">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.calcEyebrow}</p>

@@ -18,7 +18,7 @@ Workers, KV, R2, Workers AI, Neon serverless Postgres.
 | `POST /api/ai/translate` | `{text, targetLang: hi\|bn\|mr\|en, sourceLang?}` → Workers AI `@cf/meta/m2m100-1.2b`; on failure echoes source text with `ok:false` |
 | `auth.hotspotde.in/*` | Proxied verbatim to `SUPABASE_URL` (avoids Indian ISP DNS blocks of `*.supabase.co`) |
 
-Packs: `free15` (₹0, 15 min), `hour5` (₹5, 1 h), `day10` (₹10, 24 h).
+Packs (data-based, 30 Mbps all): `trial10` (₹0, 10 min), `gb1` (₹5, 1 GB, 24 h validity), `gb2` (₹10, 2 GB, 24 h), `gb3` (₹15, 3 GB, 24 h), `gb10` (₹45, 10 GB, 7 days, 10% off ₹50). Host share default 50% (per-host `revenue_share_pct`).
 Paid packs require a `paymentRef` (UPI/Razorpay reference; webhook
 verification is expected to happen before/regardless — see TODOs).
 
@@ -121,7 +121,7 @@ Production must always set it. If the DB is configured but the insert fails,
 - **authmon auth**: queue draining is unauthenticated by default (openNDS
   authmon limitation). Set `AUTHMON_SECRET` + `x-authmon-secret` header if
   your router setup can send it, and/or restrict by gateway name.
-- **Free-trial abuse**: `free15` can be re-claimed per session; add a
+- **Free-trial abuse**: `trial10` can be re-claimed per session; add a
   per-phone/per-MAC daily cap in Neon if abuse appears.
 - OTP rate limiting uses KV counters (not atomic) — best-effort, fine at
   community scale.

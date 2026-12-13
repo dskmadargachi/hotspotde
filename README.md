@@ -2,8 +2,8 @@
 
 Indian Community Wi-Fi Sharing & Monetization platform, designed to run **100% on free-tier services**.
 Hosts share spare broadband via an OpenWrt router; guests log in through a captive portal with a
-WhatsApp OTP, buy micro-packs (Free 15 min · ₹5/1 hr · ₹10/1 day) over UPI, and hosts earn a
-**30% revenue share** paid to their UPI ID.
+WhatsApp OTP, buy data packs (free 10-min trial · 1 GB ₹5 · 2 GB ₹10 · 3 GB ₹15 · 10 GB ₹45, all 30 Mbps) over UPI, and hosts earn a
+**50% revenue share** paid to their UPI ID.
 
 ## Architecture
 

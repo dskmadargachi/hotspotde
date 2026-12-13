@@ -51,26 +51,48 @@ export interface Pack {
   id: string;
   label: string;
   amountInr: number;
+  /** Validity window in seconds (trial: strictly 10 minutes). */
   timeoutSec: number;
+  /** Data quota in bytes; null = no data cap within the validity window. */
+  dataBytes: number | null;
   uploadKbps: number;
   downloadKbps: number;
   uploadQuotaKB: number;
   downloadQuotaKB: number;
 }
 
+// Data-based packs (not time-based), 30 Mbps on every pack. Validity:
+// 1-3 GB within 24 hours, 10 GB within 7 days, trial strictly 10 minutes.
+const GB = 1024 * 1024 * 1024;
+const SPEED_KBPS = 30 * 1024; // 30 Mbps
 export const PACKS: Record<string, Pack> = {
-  free15: {
-    id: "free15", label: "Free 15-min trial", amountInr: 0, timeoutSec: 15 * 60,
-    uploadKbps: 1024, downloadKbps: 2048, uploadQuotaKB: 0, downloadQuotaKB: 0,
+  trial10: {
+    id: "trial10", label: "Free trial · 10 min", amountInr: 0, timeoutSec: 10 * 60, dataBytes: null,
+    uploadKbps: SPEED_KBPS, downloadKbps: SPEED_KBPS, uploadQuotaKB: 0, downloadQuotaKB: 0,
   },
-  hour5: {
-    id: "hour5", label: "₹5 for 1 Hour", amountInr: 5, timeoutSec: 60 * 60,
-    uploadKbps: 2048, downloadKbps: 5120, uploadQuotaKB: 0, downloadQuotaKB: 0,
+  gb1: {
+    id: "gb1", label: "1 GB · ₹5", amountInr: 5, timeoutSec: 24 * 60 * 60, dataBytes: 1 * GB,
+    uploadKbps: SPEED_KBPS, downloadKbps: SPEED_KBPS, uploadQuotaKB: 1024 * 1024, downloadQuotaKB: 1024 * 1024,
   },
-  day10: {
-    id: "day10", label: "₹10 for 1 Day", amountInr: 10, timeoutSec: 24 * 60 * 60,
-    uploadKbps: 2048, downloadKbps: 5120, uploadQuotaKB: 0, downloadQuotaKB: 0,
+  gb2: {
+    id: "gb2", label: "2 GB · ₹10", amountInr: 10, timeoutSec: 24 * 60 * 60, dataBytes: 2 * GB,
+    uploadKbps: SPEED_KBPS, downloadKbps: SPEED_KBPS, uploadQuotaKB: 2 * 1024 * 1024, downloadQuotaKB: 2 * 1024 * 1024,
   },
+  gb3: {
+    id: "gb3", label: "3 GB · ₹15", amountInr: 15, timeoutSec: 24 * 60 * 60, dataBytes: 3 * GB,
+    uploadKbps: SPEED_KBPS, downloadKbps: SPEED_KBPS, uploadQuotaKB: 3 * 1024 * 1024, downloadQuotaKB: 3 * 1024 * 1024,
+  },
+  gb10: {
+    // 10% off: ₹50 -> ₹45.
+    id: "gb10", label: "10 GB · ₹45", amountInr: 45, timeoutSec: 7 * 24 * 60 * 60, dataBytes: 10 * GB,
+    uploadKbps: SPEED_KBPS, downloadKbps: SPEED_KBPS, uploadQuotaKB: 10 * 1024 * 1024, downloadQuotaKB: 10 * 1024 * 1024,
+  },
+};
+
+/** Old time-based pack ids, kept only so historical session rows still
+ *  display sensibly. Never offered for sale. */
+export const LEGACY_PACK_LABELS: Record<string, string> = {
+  free15: "Free trial (old)", hour5: "1 Hour · ₹5 (old)", day10: "1 Day · ₹10 (old)",
 };
 
 export interface GuestJwtClaims {

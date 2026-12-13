@@ -25,7 +25,7 @@ function LoginInner() {
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
   const [guestToken, setGuestToken] = useState("");
   const packParam = params.get("pack");
-  const [packId, setPackId] = useState<PackId>(PACKS.some((p) => p.id === packParam) ? (packParam as PackId) : "hour5");
+  const [packId, setPackId] = useState<PackId>(PACKS.some((p) => p.id === packParam) ? (packParam as PackId) : "gb2");
   const [upiId, setUpiId] = useState(""); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendIn, setResendIn] = useState(0); // seconds until OTP resend is allowed (1/min)
@@ -116,7 +116,7 @@ function LoginInner() {
         if (!res.ok) throw new Error(data.error || "generic");
         if (data.paymentRef) paymentRef = data.paymentRef;
       }
-      setSecondsLeft(pack.durationMinutes * 60); setStep("done");
+      setSecondsLeft(pack.validityMinutes * 60); setStep("done");
       if (timer.current) clearInterval(timer.current);
       timer.current = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     } catch (err) { setError(friendlyCaught(err, lang)); }
@@ -186,9 +186,9 @@ function LoginInner() {
                 <label key={p.id} className={`hd-tap flex cursor-pointer items-center justify-between rounded-3xl p-4 transition-all duration-300 ${packId === p.id ? "scale-[1.015] bg-coal text-white shadow-card ring-2 ring-leaf-500/60" : "bg-appbg hover:bg-leaf-50"}`}>
                   <span className="flex items-center gap-3">
                     <input type="radio" name="pack" value={p.id} checked={packId === p.id} onChange={() => setPackId(p.id)} className="h-5 w-5 accent-[#16a34a]" />
-                    <span><span className="font-bold">{t[p.labelKey]}{p.subKey ? ` · ${t[p.subKey]}` : ""}</span>
-                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{p.id === "free15" ? t.packForWhoFree : p.id === "hour5" ? t.packForWhoHour : t.packForWhoDay}</span>
-                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t.unlimitedData} · 5 Mbps · {t.oneDevice}{p.id === "hour5" ? ` · ${t.mostPopular}` : ""}</span></span>
+                    <span><span className="font-bold">{t[p.labelKey]}{p.badge === "popular" ? ` · ${t.mostPopular}` : p.badge === "bestValue" ? ` · ${t.bestValue}` : ""}</span>
+                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>{t[p.forWhoKey]}</span>
+                    <span className={`block text-xs ${packId === p.id ? "text-white/60" : "text-ink/55"}`}>30 Mbps · {p.id === "trial10" ? t.trialValidity : p.id === "gb10" ? t.useWithin7d : t.useWithin24h} · {t.oneDevice}</span></span>
                   </span>
                   <span className="text-xl font-bold tracking-tight">{p.priceInr === 0 ? "₹0" : `₹${p.priceInr}`}</span>
                 </label>

@@ -11,10 +11,12 @@ import { formatBytes, formatDateTime, formatTimeLeft, useGuestSummary, type Gues
 import { Reveal } from "@/components/motion";
 
 function packName(t: Dict, s: GuestPackSession): string {
-  if (s.packId === "free15") return t.free;
-  if (s.packId === "hour5") return `${t.hour} · ₹5`;
-  if (s.packId === "day10") return `${t.day} · ₹10`;
-  return s.packLabel;
+  if (s.packId === "trial10") return t.free;
+  if (s.packId === "gb1") return `${t.gb1} · ₹5`;
+  if (s.packId === "gb2") return `${t.gb2} · ₹10`;
+  if (s.packId === "gb3") return `${t.gb3} · ₹15`;
+  if (s.packId === "gb10") return `${t.gb10} · ₹45`;
+  return s.packLabel; // legacy pack rows keep their old label
 }
 
 export default function MyWifiPage() {
@@ -68,7 +70,9 @@ export default function MyWifiPage() {
 
           {state.kind === "ready" && state.summary.current && (() => {
             const c = state.summary.current;
-            const pct = c.durationSec ? Math.min(100, Math.round((c.secondsRemaining / c.durationSec) * 100)) : 0;
+            const pct = c.dataLimitBytes
+              ? Math.min(100, Math.round(((c.bytesLeft ?? 0) / c.dataLimitBytes) * 100))
+              : c.durationSec ? Math.min(100, Math.round((c.secondsRemaining / c.durationSec) * 100)) : 0;
             return (
               <DarkCard>
                 <div className="flex items-start justify-between">
@@ -79,11 +83,11 @@ export default function MyWifiPage() {
                 </div>
                 <h2 className="mt-2 text-xl font-bold tracking-tight">{packName(t, c)}</h2>
                 <div className="mt-4 flex items-center gap-5">
-                  <ProgressRing pct={pct} label={formatTimeLeft(c.secondsRemaining)} sub={t.timeLeft} />
+                  <ProgressRing pct={pct} label={c.bytesLeft !== null ? formatBytes(c.bytesLeft) : formatTimeLeft(c.secondsRemaining)} sub={c.bytesLeft !== null ? t.dataLeft : t.timeLeft} />
                   <div className="min-w-0 flex-1">
                     <Eyebrow dark>{t.dataUsed}</Eyebrow>
                     <p className="mt-1 text-2xl font-bold tracking-tight">{formatBytes(c.bytesUsed)}</p>
-                    <p className="text-xs text-white/50">{t.unlimitedData}</p>
+                    <p className="text-xs text-white/50">{c.dataLimitBytes ? fmt(t.ofTotal, { total: formatBytes(c.dataLimitBytes) }) : t.trialValidity} · {t.timeLeft}: {formatTimeLeft(c.secondsRemaining)}</p>
                     {c.bytesUsed === 0 && <p className="mt-2 text-xs text-white/45">{t.dataCountingNote}</p>}
                   </div>
                 </div>
@@ -133,7 +137,7 @@ export default function MyWifiPage() {
             </div>
             <h2 className="mt-2 text-xl font-bold tracking-tight">{t.demoPackDay}</h2>
             <div className="mt-4 flex items-center gap-5">
-              <ProgressRing pct={p.ringPct} label={t.timeLeftShort} sub={t.timeLeft} />
+              <ProgressRing pct={p.ringPct} label={t.timeLeftShort} sub={t.dataLeft} />
               <div className="min-w-0 flex-1">
                 <Eyebrow dark>{t.dataUsed}</Eyebrow>
                 <p className="mt-1 text-2xl font-bold tracking-tight">{p.dataUsed}</p>

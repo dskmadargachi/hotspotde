@@ -8,7 +8,7 @@ import {
   putSession, queueApproval, type FasParams,
 } from "./nds";
 import { createAndSendOtp, isOtpRateLimited, normalizeIndianPhone, recordOtpSent, verifyOtp } from "./otp";
-import { PACKS, type Env, type SessionRecord } from "./types";
+import { LEGACY_PACK_LABELS, PACKS, type Env, type SessionRecord } from "./types";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -44,6 +44,16 @@ app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 app.get("/", (c) => c.json({ service: "hotspotde-api", ok: true }));
 app.get("/health", (c) => c.json({ ok: true, service: "hotspotde-api", time: new Date().toISOString() }));
+
+// --- Public pack catalogue: data-based packs, 30 Mbps on all ---
+app.get("/api/packs", (c) => c.json({
+  ok: true,
+  packs: Object.values(PACKS).map((p) => ({
+    id: p.id, label: p.label, priceInr: p.amountInr,
+    dataBytes: p.dataBytes, dataGb: p.dataBytes ? p.dataBytes / (1024 ** 3) : null,
+    validitySec: p.timeoutSec, speedMbps: Math.round(p.downloadKbps / 1024),
+  })),
+}));
 
 // --- RFC 8908 Captive Portal API ---
 app.get("/captive-api", async (c) => {
@@ -209,6 +219,7 @@ app.post("/nds/approve", async (c) => {
       sessionId, phoneHash: claims.sub, packId: pack.id, paymentRef,
       gateway: session.gateway, clientMac: session.clientMac ?? null,
       clientIp: session.clientIp ?? null, rhid: session.rhid, amountInr: pack.amountInr, expiresAt,
+      dataLimitBytes: pack.dataBytes, speedKbps: pack.downloadKbps,
     });
   } catch (err) {
     console.error("guest_sessions insert failed", err);
@@ -235,6 +246,7 @@ app.post("/nds/approve", async (c) => {
 
   return c.json({
     ok: true, packId: pack.id, secondsRemaining: pack.timeoutSec,
+    dataBytes: pack.dataBytes, speedMbps: Math.round(pack.downloadKbps / 1024),
     expiresAt: expiresAt.toISOString(), dbWritten, complianceLogged: logged,
   });
 });
@@ -263,21 +275,26 @@ app.get("/api/guest/summary", async (c) => {
   const shape = (r: (typeof rows)[number]) => {
     const pack = PACKS[r.pack_id];
     const expiresMs = r.expires_at ? new Date(r.expires_at).getTime() : null;
+    const bytesUsed = Number(r.bytes_up) + Number(r.bytes_down);
+    const dataLimitBytes = r.data_limit_bytes !== null ? Number(r.data_limit_bytes) : pack?.dataBytes ?? null;
     const active = (r.status === "approved" || r.status === "active")
-      && expiresMs !== null && expiresMs > now;
+      && expiresMs !== null && expiresMs > now
+      && (dataLimitBytes === null || bytesUsed < dataLimitBytes);
     return {
       packId: r.pack_id,
-      packLabel: pack?.label ?? r.pack_id,
+      packLabel: pack?.label ?? LEGACY_PACK_LABELS[r.pack_id] ?? r.pack_id,
       amountInr: r.amount_paise / 100,
       status: active ? "active" : r.status === "approved" || r.status === "active" ? "expired" : r.status,
       startedAt: r.started_at,
       expiresAt: r.expires_at,
       secondsRemaining: active && expiresMs ? Math.floor((expiresMs - now) / 1000) : 0,
       durationSec: pack?.timeoutSec ?? null,
-      downloadKbps: pack?.downloadKbps ?? null,
+      downloadKbps: r.speed_kbps ?? pack?.downloadKbps ?? null,
+      dataLimitBytes,
+      bytesLeft: dataLimitBytes === null ? null : Math.max(0, dataLimitBytes - bytesUsed),
       // Real counters; the router/authmon must populate these — until then
       // they stay 0 rather than showing invented usage.
-      bytesUsed: Number(r.bytes_up) + Number(r.bytes_down),
+      bytesUsed,
       location: r.location_label ?? r.router_name ?? null,
       paid: r.amount_paise > 0 && !!r.payment_ref,
       createdAt: r.created_at,

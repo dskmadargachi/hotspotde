@@ -15,9 +15,9 @@ CREATE TABLE IF NOT EXISTS hosts (
   phone_e164        TEXT NOT NULL UNIQUE,      -- +91XXXXXXXXXX
   email             TEXT UNIQUE,
   upi_id            TEXT,                      -- payout destination, e.g. name@okhdfcbank
-  revenue_share_pct NUMERIC(5,2) NOT NULL DEFAULT 30.00 CHECK (revenue_share_pct BETWEEN 0 AND 100),
+  revenue_share_pct NUMERIC(5,2) NOT NULL DEFAULT 50.00 CHECK (revenue_share_pct BETWEEN 0 AND 100),
   sharing_enabled   BOOLEAN NOT NULL DEFAULT TRUE,
-  speed_limit_kbps  INTEGER NOT NULL DEFAULT 5120 CHECK (speed_limit_kbps > 0),
+  speed_limit_kbps  INTEGER NOT NULL DEFAULT 30720 CHECK (speed_limit_kbps > 0),
   operating_hours   JSONB NOT NULL DEFAULT '{"start":"06:00","end":"23:00","days":[0,1,2,3,4,5,6]}'::jsonb,
   kyc_status        TEXT NOT NULL DEFAULT 'pending' CHECK (kyc_status IN ('pending','verified','rejected')),
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -67,13 +67,15 @@ CREATE TABLE IF NOT EXISTS guest_sessions (
   client_mac_hash  TEXT,                       -- sha256(mac || pepper), never raw MAC in host UI
   rhid             TEXT,
   payment_ref      TEXT,                       -- UPI/Razorpay reference for paid packs                       -- sha256(hid + faskey) sent to openNDS authmon
-  pack_id          TEXT NOT NULL CHECK (pack_id IN ('free15','hour5','day10')),
+  pack_id          TEXT NOT NULL CHECK (pack_id IN ('trial10','gb1','gb2','gb3','gb10','free15','hour5','day10')),
   amount_paise     INTEGER NOT NULL DEFAULT 0 CHECK (amount_paise >= 0),
   host_share_paise INTEGER NOT NULL DEFAULT 0 CHECK (host_share_paise >= 0),
   status           TEXT NOT NULL DEFAULT 'pending'
                    CHECK (status IN ('pending','approved','active','expired','revoked')),
   started_at       TIMESTAMPTZ,
   expires_at       TIMESTAMPTZ,
+  data_limit_bytes BIGINT,                        -- pack data quota (NULL = trial, no data cap)
+  speed_kbps       INTEGER,                       -- pack speed cap (30720 = 30 Mbps)
   bytes_up         BIGINT NOT NULL DEFAULT 0,
   bytes_down       BIGINT NOT NULL DEFAULT 0,
   log_r2_key       TEXT,                       -- PM-WANI compliance log object in R2
@@ -135,7 +137,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- Host earnings view (30% default share is materialised per session at approval time)
+-- Host earnings view (50% default share is materialised per session at approval time)
 CREATE OR REPLACE VIEW host_earnings_daily AS
 SELECT host_id,
        date_trunc('day', created_at)::date AS day,
