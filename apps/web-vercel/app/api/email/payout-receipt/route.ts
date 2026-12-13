@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Resend } from "resend";
 import { z } from "zod";
 import { jsonError } from "@/lib/server";
@@ -10,16 +11,22 @@ const Body = z.object({
 /** Internal only: callers (cron/edge worker) must send x-email-secret = EMAIL_WEBHOOK_SECRET. */
 export async function POST(req: Request) {
   const secret = process.env.EMAIL_WEBHOOK_SECRET;
-  if (!secret || req.headers.get("x-email-secret") !== secret) return jsonError("Unauthorized", 401);
+  const provided = req.headers.get("x-email-secret") ?? "";
+  const secretOk = Boolean(secret) && timingSafeEqual(
+    createHash("sha256").update(provided).digest(),
+    createHash("sha256").update(secret as string).digest());
+  if (!secretOk) return jsonError("Unauthorized", 401);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid payload", 422);
   if (!process.env.RESEND_API_KEY) return jsonError("RESEND_API_KEY not configured", 500);
   const { to, hostName, period, amountInr, upiRef, kind } = parsed.data;
   const from = process.env.RESEND_FROM || "payouts@hotspotde.in";
-  const subject = kind === "payout" ? `Hotspot De payout ₹${amountInr} — ${period}` : "Hotspot De: your router appears offline";
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const safeName = esc(hostName), safePeriod = esc(period), safeRef = upiRef ? esc(upiRef) : undefined;
+  const subject = kind === "payout" ? `Hotspot De payout ₹${amountInr} — ${safePeriod}` : "Hotspot De: your router appears offline";
   const html = kind === "payout"
-    ? `<p>Namaste ${hostName},</p><p>Your Hotspot De earnings payout for <b>${period}</b> of <b>₹${amountInr}</b> (30% revenue share) has been sent to your UPI${upiRef ? ` (ref: ${upiRef})` : ""}.</p><p>Thank you for sharing your internet with the community!</p><p>— Team Hotspot De</p>`
-    : `<p>Namaste ${hostName},</p><p>Your Hotspot De router has been offline for a while, so guests cannot connect and earnings are paused. Please check power and broadband, then restart the router.</p><p>— Team Hotspot De</p>`;
+    ? `<p>Namaste ${safeName},</p><p>Your Hotspot De earnings payout for <b>${safePeriod}</b> of <b>₹${amountInr}</b> (30% revenue share) has been sent to your UPI${safeRef ? ` (ref: ${safeRef})` : ""}.</p><p>Thank you for sharing your internet with the community!</p><p>— Team Hotspot De</p>`
+    : `<p>Namaste ${safeName},</p><p>Your Hotspot De router has been offline for a while, so guests cannot connect and earnings are paused. Please check power and broadband, then restart the router.</p><p>— Team Hotspot De</p>`;
   try {
     const { data, error } = await new Resend(process.env.RESEND_API_KEY).emails.send({ from: `Hotspot De <${from}>`, to, subject, html });
     if (error) { console.error("resend", error); return jsonError("Email send failed", 502); }

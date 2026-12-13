@@ -1,8 +1,8 @@
 "use client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import LanguageSwitcher from "@/components/LanguageSwitcher";
-import { dict, type Lang } from "@/lib/i18n";
+import { useLang } from "@/components/LanguageProvider";
+import { friendlyCaught, friendlyError } from "@/lib/errors";
 import { PACKS, type PackId } from "@/lib/packs";
 import { CheckCircle2, Store } from "lucide-react";
 import { Card, DemoBadge, Eyebrow, PillButton } from "@/components/ui";
@@ -15,8 +15,7 @@ type Step = "phone" | "otp" | "pack" | "done";
 function LoginInner() {
   const params = useSearchParams();
   const sessionId = params.get("session") || "";
-  const [lang, setLang] = useState<Lang>("bn");
-  const t = dict[lang];
+  const { lang, t } = useLang();
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState(""); const [code, setCode] = useState("");
   const [guestToken, setGuestToken] = useState(""); const [packId, setPackId] = useState<PackId>("hour1");
@@ -25,11 +24,6 @@ function LoginInner() {
   const [resendIn, setResendIn] = useState(0); // seconds until OTP resend is allowed (1/min)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("hotspotde-lang") as Lang | null;
-    if (saved && saved in dict) setLang(saved);
-  }, []);
-  useEffect(() => { localStorage.setItem("hotspotde-lang", lang); document.documentElement.lang = lang === "en" ? "en" : lang === "hi" ? "hi" : "bn"; }, [lang]);
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
   useEffect(() => {
     const id = setInterval(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
@@ -47,10 +41,10 @@ function LoginInner() {
       if (DEMO) { await new Promise((r) => setTimeout(r, 600)); }
       else {
         const res = await fetch(`${API}/api/otp/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, sessionId }) });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t.errorGeneric);
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "generic");
       }
       setResendIn(60); setStep("otp");
-    } catch (err) { setError(err instanceof Error ? err.message : t.errorGeneric); }
+    } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
   }
 
@@ -64,16 +58,19 @@ function LoginInner() {
         const res = await fetch(`${API}/api/otp/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, code, sessionId }) });
         const data = await res.json().catch(() => ({}));
         const token = data.guestToken ?? data.token;
-        if (!res.ok || !token) throw new Error(data.error || t.errorGeneric);
+        if (!res.ok || !token) throw new Error(data.error || "generic");
         setGuestToken(token);
       }
       setStep("pack");
-    } catch (err) { setError(err instanceof Error ? err.message : t.errorGeneric); }
+    } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
   }
 
   async function checkout(e: React.FormEvent) {
-    e.preventDefault(); setError(""); setBusy(true);
+    e.preventDefault(); setError("");
+    if (!DEMO && !sessionId) { setError(friendlyError("session_not_found", lang)); return; }
+    if (!DEMO && !guestToken) { setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
+    setBusy(true);
     try {
       // Payment: free pack skips payment. Paid packs use a mock UPI reference here;
       // production: create a Razorpay order server-side, open Razorpay Checkout with
@@ -86,12 +83,12 @@ function LoginInner() {
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${guestToken}` },
           body: JSON.stringify({ sessionId, packId, paymentRef, upiId: upiId || undefined }) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || t.errorGeneric);
+        if (!res.ok) throw new Error(data.error || "generic");
         if (data.paymentRef) paymentRef = data.paymentRef;
       }
       setSecondsLeft(pack.durationMinutes * 60); setStep("done");
       timer.current = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
-    } catch (err) { setError(err instanceof Error ? err.message : t.errorGeneric); }
+    } catch (err) { setError(friendlyCaught(err, lang)); }
     finally { setBusy(false); }
   }
 
@@ -106,9 +103,8 @@ function LoginInner() {
           <div className="mt-3"><Eyebrow>{t.tagline}</Eyebrow></div>
           <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-tight">{t.welcome}</h1>
         </div>
-        <LanguageSwitcher lang={lang} setLang={setLang} />
       </div>
-      {DEMO && <p><DemoBadge label={`${t.demoBadge} — any OTP works`} /></p>}
+      {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
       {!sessionId && !DEMO && <p role="alert" className="rounded-3xl bg-amber-50 p-4 text-sm font-medium text-amber-800 ring-1 ring-amber-200">{t.sessionMissing}</p>}
       {error && <p role="alert" className="rounded-3xl bg-red-50 p-4 text-sm font-medium text-red-700 ring-1 ring-red-200">{error}</p>}
 

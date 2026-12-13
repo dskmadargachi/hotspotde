@@ -6,8 +6,12 @@ import { useEffect } from "react";
 // reset page, preserving the hash so the Supabase client can pick up the session.
 export default function RecoveryRedirect() {
   useEffect(() => {
-    if (window.location.hash.includes("type=recovery") && !window.location.pathname.startsWith("/host/reset")) {
-      window.location.replace("/host/reset" + window.location.hash);
+    const hash = window.location.hash;
+    const search = window.location.search;
+    const isRecovery = hash.includes("type=recovery") || search.includes("type=recovery")
+      || hash.includes("error_description") || search.includes("error_description");
+    if (isRecovery && !window.location.pathname.startsWith("/host/reset")) {
+      window.location.replace("/host/reset" + search + hash);
     }
   }, []);
   return null;

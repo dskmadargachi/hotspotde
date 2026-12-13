@@ -7,7 +7,7 @@ import {
   computeRhid, decryptFas, drainQueue, gatewayOf, getSession, parseAuthmonGateway,
   putSession, queueApproval, type FasParams,
 } from "./nds";
-import { checkOtpRateLimit, createAndSendOtp, normalizeIndianPhone, verifyOtp } from "./otp";
+import { createAndSendOtp, isOtpRateLimited, normalizeIndianPhone, recordOtpSent, verifyOtp } from "./otp";
 import { PACKS, type Env, type SessionRecord } from "./types";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -121,11 +121,13 @@ app.post("/api/otp/request", async (c) => {
   const phone = normalizeIndianPhone(body?.phone);
   if (!phone) return c.json({ error: "invalid_phone", message: "Enter a valid 10-digit Indian mobile number." }, 400);
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : null;
-  if (!(await checkOtpRateLimit(c.env, phone))) {
+  if (await isOtpRateLimited(c.env, phone)) {
     return c.json({ error: "rate_limited", message: "One OTP per minute. Please wait 1 minute and try again." }, 429);
   }
   try {
     const { devOtp } = await createAndSendOtp(c.env, phone, sessionId);
+    // Only a successful send consumes the 1-minute slot.
+    await recordOtpSent(c.env, phone);
     return c.json({ ok: true, expiresInSec: 300, ...(devOtp ? { devOtp } : {}) });
   } catch (err) {
     console.error("otp send failed", err);
@@ -144,7 +146,13 @@ app.post("/api/otp/verify", async (c) => {
   const result = await verifyOtp(c.env, phone, code);
   if (result !== "ok") {
     const status = result === "too_many_attempts" ? 429 : 401;
-    return c.json({ error: `otp_${result}` }, status);
+    const messages: Record<string, string> = {
+      mismatch: "That OTP is wrong. Check the WhatsApp message and try again.",
+      expired: "This OTP has expired. Request a new one.",
+      not_found: "No OTP found for this number. Request a new OTP first.",
+      too_many_attempts: "Too many wrong attempts. Wait a minute, then request a new OTP.",
+    };
+    return c.json({ error: `otp_${result}`, message: messages[result] }, status);
   }
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : undefined;
   const phoneHash = await sha256Hex(phone);
@@ -172,13 +180,25 @@ app.post("/nds/approve", async (c) => {
   const pack = typeof body?.packId === "string" ? PACKS[body.packId] : undefined;
   const paymentRef = typeof body?.paymentRef === "string" ? body.paymentRef : null;
   if (!sessionId || !pack) return c.json({ error: "invalid_request", packs: Object.keys(PACKS) }, 400);
-  if (claims.sessionId && claims.sessionId !== sessionId) return c.json({ error: "session_mismatch" }, 403);
+  // The guest token must have been issued for this exact hotspot session —
+  // a token from a portal-only OTP login (no router session) can't approve.
+  if (!claims.sessionId) return c.json({ error: "session_not_found", message: "Connect to the Hotspot De Wi-Fi first, then log in." }, 403);
+  if (claims.sessionId !== sessionId) return c.json({ error: "session_mismatch" }, 403);
   if (pack.amountInr > 0 && !paymentRef) {
     return c.json({ error: "payment_required", message: "Paid packs require a paymentRef (UPI/Razorpay)." }, 402);
   }
 
   const session = await getSession(c.env, sessionId);
-  if (!session) return c.json({ error: "session_not_found" }, 404);
+  if (!session) return c.json({ error: "session_not_found", message: "Connect to the Hotspot De Wi-Fi and try again." }, 404);
+  if (session.status === "approved" && session.expiresAt && new Date(session.expiresAt).getTime() > Date.now()) {
+    // Idempotent: already approved — don't extend time or double-record payment.
+    return c.json({ ok: true, packId: session.packId ?? pack.id,
+      secondsRemaining: Math.floor((new Date(session.expiresAt).getTime() - Date.now()) / 1000),
+      expiresAt: session.expiresAt, alreadyApproved: true });
+  }
+  if (session.status !== "otp_verified") {
+    return c.json({ error: "session_not_verified", message: "Verify your OTP first, then choose a pack." }, 403);
+  }
 
   const startedAt = new Date();
   const expiresAt = new Date(startedAt.getTime() + pack.timeoutSec * 1000);

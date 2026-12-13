@@ -14,14 +14,26 @@ async function main(): Promise<void> {
   const server: Server = app.listen(config.port, () => {
     logger.info(
       { port: config.port, authDir: config.authDir },
-      'wa-baileys-otp listening (expose only via Cloudflare Tunnel at wa-internal.hotspotde.in)',
+      'wa-baileys-otp listening (expose only via tunnel, never directly)',
     );
+    // Start WhatsApp in the background: /health and 503s work while pairing,
+    // and a QR code is printed to this terminal on first run.
+    whatsapp.start().catch((err) => {
+      logger.error({ err }, 'Failed to start WhatsApp connection');
+    });
   });
-
-  // Start WhatsApp in the background: /health and 503s work while pairing,
-  // and a QR code is printed to this terminal on first run.
-  whatsapp.start().catch((err) => {
-    logger.error({ err }, 'Failed to start WhatsApp connection');
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      logger.error(
+        `Port ${config.port} is already in use — an older copy of this service is ` +
+          'still running in another Termux session. That copy is the one serving ' +
+          'OTP requests; do not start a second one. To restart cleanly, stop the ' +
+          'old session first (Ctrl+C there), then run this again.',
+      );
+    } else {
+      logger.error({ err }, 'Server failed to start');
+    }
+    process.exit(1);
   });
 
   let shuttingDown = false;

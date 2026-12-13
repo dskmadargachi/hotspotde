@@ -23,45 +23,55 @@ async function otpHash(env: Env, phone: string, code: string): Promise<string> {
   return sha256Hex(`${phone}:${code}:${env.OTP_PEPPER ?? ""}`);
 }
 
-/** Returns false when the phone has exceeded the OTP request rate limit. */
-export async function checkOtpRateLimit(env: Env, phone: string): Promise<boolean> {
-  // otp-rl2: new prefix so blocks from the old 3-per-10-min limit clear at deploy.
-  const key = `otp-rl2:${await sha256Hex(phone)}`;
-  const raw = await env.SESSIONS.get(key);
-  const count = raw ? parseInt(raw, 10) || 0 : 0;
-  if (count >= RATE_LIMIT_MAX) return false;
+const rateLimitKey = async (phone: string) => `otp-rl2:${await sha256Hex(phone)}`;
+
+/** True when the phone is still inside its 1-minute OTP window. Read-only:
+ *  the slot is only consumed by recordOtpSent() after a successful send, so
+ *  a failed WhatsApp delivery doesn't burn the user's minute. */
+export async function isOtpRateLimited(env: Env, phone: string): Promise<boolean> {
+  const raw = await env.SESSIONS.get(await rateLimitKey(phone));
+  return (raw ? parseInt(raw, 10) || 0 : 0) >= RATE_LIMIT_MAX;
+}
+
+/** Consume the 1-minute slot. Call only after the OTP was actually sent. */
+export async function recordOtpSent(env: Env, phone: string): Promise<void> {
   // Note: KV has no atomic increment; this is a best-effort limiter, which is
-  // acceptable at community-hotspot scale. TTL resets on each request.
-  await env.SESSIONS.put(key, String(count + 1), { expirationTtl: RATE_LIMIT_WINDOW_SEC });
-  return true;
+  // acceptable at community-hotspot scale.
+  await env.SESSIONS.put(await rateLimitKey(phone), String(RATE_LIMIT_MAX), {
+    expirationTtl: RATE_LIMIT_WINDOW_SEC,
+  });
 }
 
 export async function createAndSendOtp(
   env: Env, phone: string, sessionId: string | null,
 ): Promise<{ devOtp?: string }> {
   const code = generateOtp();
-  const expiresAt = new Date(Date.now() + OTP_TTL_SEC * 1000);
-  await insertOtp(env, phone, await otpHash(env, phone, code), sessionId, expiresAt);
-
   const exposeDev = env.EXPOSE_OTP_IN_DEV === "true";
   if (!env.WA_SERVICE_URL) {
-    if (exposeDev) return { devOtp: code };
-    throw new Error("WA_SERVICE_URL is not configured");
+    if (!exposeDev) throw new Error("WA_SERVICE_URL is not configured");
+  } else {
+    const message = `*Hotspot De Wi-Fi*\nYour login OTP is *${code}*. Valid for 5 minutes.`;
+    const res = await fetch(`${env.WA_SERVICE_URL.replace(/\/$/, "")}/send-otp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "X-API-Secret": env.WA_API_SECRET ?? "",
+        // Skip ngrok's browser-warning interstitial if the tunnel is ngrok.
+        "ngrok-skip-browser-warning": "true",
+      },
+      // Send phone + otp + message so the Baileys service can use whichever it expects.
+      body: JSON.stringify({ phone, otp: code, message }),
+      // A wedged tunnel must fail fast, not hang the guest's login.
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok && !exposeDev) {
+      throw new Error(`WhatsApp OTP service returned ${res.status}`);
+    }
   }
-  const message = `*Hotspot De Wi-Fi*\nYour login OTP is *${code}*. Valid for 5 minutes.`;
-  const res = await fetch(`${env.WA_SERVICE_URL.replace(/\/$/, "")}/send-otp`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "X-API-Secret": env.WA_API_SECRET ?? "",
-    },
-    // Send phone + otp + message so the Baileys service can use whichever it expects.
-    body: JSON.stringify({ phone, otp: code, message }),
-  });
-  if (!res.ok) {
-    if (exposeDev) return { devOtp: code };
-    throw new Error(`WhatsApp OTP service returned ${res.status}`);
-  }
+  // Store only after a successful send, so a failed delivery leaves no
+  // orphan OTP row and doesn't consume the rate-limit slot (caller records it).
+  const expiresAt = new Date(Date.now() + OTP_TTL_SEC * 1000);
+  await insertOtp(env, phone, await otpHash(env, phone, code), sessionId, expiresAt);
   return exposeDev ? { devOtp: code } : {};
 }
 

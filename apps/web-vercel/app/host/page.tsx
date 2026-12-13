@@ -5,6 +5,8 @@ import { Bell, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
 import { BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import Logo from "@/components/Logo";
+import { useLang } from "@/components/LanguageProvider";
+import { fmt } from "@/lib/i18n";
 
 type Summary = {
   demo?: boolean; hostName: string; routerOnline: boolean; routerId?: string;
@@ -23,6 +25,7 @@ const DEMO_SUMMARY: Summary = {
 };
 
 export default function HostPage() {
+  const { t } = useLang();
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -36,7 +39,14 @@ export default function HostPage() {
       const res = await fetch("/api/host/summary", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!res.ok) throw new Error("summary failed");
       setSummary(await res.json());
-    } catch { setSummary(DEMO_SUMMARY); }
+    } catch {
+      // Demo data only when logged out / unconfigured — a logged-in host whose
+      // summary fails must not be shown fake earnings as if they were real.
+      const supabase = getSupabase();
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+      if (session) setError("Dashboard data load hocche na. Internet check kore page-ta refresh koro.");
+      else setSummary(DEMO_SUMMARY);
+    }
   }, []);
 
   useEffect(() => {
@@ -57,10 +67,32 @@ export default function HostPage() {
   async function signIn(e: React.FormEvent) {
     e.preventDefault(); setError(""); setBusy(true);
     const supabase = getSupabase();
-    if (!supabase) { setError("Supabase is not configured — showing demo data."); setBusy(false); return; }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError(error.message);
+    if (!supabase) { setError(t.supabaseNotConfigured); setBusy(false); return; }
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      const m = error.message.toLowerCase();
+      setError(m.includes("invalid login") || m.includes("invalid credentials")
+        ? "Email ba password bhul. Abar check kore dao, ba niche theke password reset koro."
+        : m.includes("email not confirmed")
+          ? "Email-ta ekhono confirm kora hoyni. Inbox-er confirmation link-ta kholo."
+          : m.includes("rate") || m.includes("too many")
+            ? "Onekbar try hoyeche. Kichukkhon opekkha kore abar try koro."
+            : "Login hocche na. Internet check kore abar try koro.");
+    }
     setBusy(false);
+  }
+  async function forgotPassword() {
+    setError(""); setNotice("");
+    if (!email.trim()) { setError("Age upore tomar email-ta dao, tarpor password reset chap dao."); return; }
+    const supabase = getSupabase();
+    if (!supabase) { setError(t.supabaseNotConfigured); return; }
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/host/reset`,
+    });
+    setBusy(false);
+    if (error) setError("Reset link pathano jacche na. Kichukkhon por abar try koro.");
+    else setNotice("Password reset link email-e pathiye diyechi. Inbox (spam folder-o) check koro.");
   }
   async function saveSettings(next: Summary["settings"]) {
     setSummary((s) => (s ? { ...s, settings: next } : s)); setNotice("");
@@ -71,24 +103,25 @@ export default function HostPage() {
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(next) });
       const data = await res.json().catch(() => ({}));
-      setNotice(res.ok ? (data.demo ? "Saved locally (demo mode)." : "Settings saved") : (data.error || "Could not save settings."));
-    } catch { setNotice("Could not save settings — check connection."); }
+      setNotice(res.ok ? (data.demo ? t.savedDemo : t.settingsSaved) : (data.error || t.couldNotSave));
+    } catch { setNotice(t.couldNotSaveConn); }
   }
 
   const s = summary;
   const trend = s?.demo
-    ? { values: [18, 26, 22, 34, 28, 42, 38], labels: ["6 days ago", "3 days ago", "Today"], note: "Daily earnings, last 7 days (demo)" }
-    : { values: [Math.max(s?.earningsTodayInr ?? 0, 1), Math.max(s?.earningsMonthInr ?? 0, 1)], labels: ["Today", "This month"], note: "Your 30% share" };
+    ? { values: [18, 26, 22, 34, 28, 42, 38], labels: [t.trend6DaysAgo, t.trend3DaysAgo, t.today], note: t.trendDemoNote }
+    : { values: [Math.max(s?.earningsTodayInr ?? 0, 1), Math.max(s?.earningsMonthInr ?? 0, 1)], labels: [t.today, t.thisMonth], note: t.trendRealNote };
+  const hostName = s?.demo ? t.demoHost : s?.hostName;
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3 outline-none ring-accent/40 focus:ring-2";
   return (
     <div className="space-y-5">
-      <PageHead eyebrow="Owner mode · মালিক মোড" title="হোস্ট ড্যাশবোর্ড" right={s?.demo ? <DemoBadge /> : undefined} />
-      {s?.demo && <p className="-mt-2 text-sm text-ink/55">এটি ডেমো ড্যাশবোর্ড — সব সংখ্যা নমুনা। আসল ড্যাশবোর্ডের জন্য মালিক লগইন করুন।</p>}
+      <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
+      {s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
       {userEmail && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">
           <span className="truncate">{userEmail}</span>
           <button onClick={() => getSupabase()?.auth.signOut()} className="flex shrink-0 items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white">
-            <LogOut size={13} aria-hidden /> Sign out
+            <LogOut size={13} aria-hidden /> {t.signOut}
           </button>
         </p>
       )}
@@ -97,103 +130,110 @@ export default function HostPage() {
         <Card>
           <form onSubmit={signIn}>
             <div className="flex items-center gap-3"><Logo size={44} /><div>
-            <h2 className="text-lg font-extrabold tracking-tight">মালিক লগইন</h2>
-            <p className="text-sm text-ink/55">আপনার দোকানের Wi-Fi, আয় ও অতিথি — এক জায়গায়।</p></div></div>
-            <p className="mt-3 text-sm text-ink/55">{configured ? "আপনার হোস্ট অ্যাকাউন্ট দিয়ে লগইন করুন।" : "Supabase env vars are not set yet — demo data is shown below."}</p>
+            <h2 className="text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
+            <p className="text-sm text-ink/55">{t.ownerLoginSub}</p></div></div>
+            <p className="mt-3 text-sm text-ink/55">{configured ? t.loginWithHostAccount : t.supabaseNotSet}</p>
             {error && <p role="alert" className="mt-3 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
-            <label htmlFor="email" className="mt-5 block text-sm font-semibold">Email</label>
+            <label htmlFor="email" className="mt-5 block text-sm font-semibold">{t.email}</label>
             <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
-            <label htmlFor="password" className="mt-4 block text-sm font-semibold">Password</label>
+            <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
             <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
-            <PillButton disabled={busy} className="mt-5">{busy ? "Signing in…" : "Sign in"}</PillButton>
+            <PillButton disabled={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
+            {notice && <p aria-live="polite" className="mt-3 rounded-2xl bg-leaf-50 p-3 text-sm font-medium text-leaf-700">{notice}</p>}
+            <p className="mt-4 text-center text-sm">
+              <button type="button" disabled={busy} onClick={forgotPassword}
+                className="font-semibold text-ink/70 underline disabled:opacity-40">
+                Password bhule gecho? Reset link pathao
+              </button>
+            </p>
           </form>
         </Card>
       )}
 
-      {!s ? <p className="text-ink/50">Loading dashboard…</p> : (
+      {!s ? <p className="text-ink/50">{t.loadingDashboard}</p> : (
         <>
           <div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
-              <Eyebrow dark>এই মাসের আয়</Eyebrow>
+              <Eyebrow dark>{t.earningsThisMonth}</Eyebrow>
               <p className="mt-2 text-[28px] font-extrabold leading-none tracking-tight">₹{s.earningsMonthInr.toLocaleString("en-IN")}</p>
               <svg viewBox="0 0 100 26" className="mt-2 h-6 w-full" preserveAspectRatio="none" aria-hidden>
                 <polyline points="0,20 18,15 36,18 54,10 72,13 100,4" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
               </svg>
-              <p className="mt-1 text-xs text-white/55">আজ ₹{s.earningsTodayInr.toLocaleString("en-IN")} · আপনার 30% ভাগ</p>
+              <p className="mt-1 text-xs text-white/55">{fmt(t.todayShare, { amount: s.earningsTodayInr.toLocaleString("en-IN") })}</p>
               <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold">
                 <span aria-hidden className={`h-2 w-2 rounded-full ${s.routerOnline ? "bg-emerald-400" : "bg-red-400"}`} />
-                Router {s.routerOnline ? "online" : "offline"}
+                {t.routerWord} {s.routerOnline ? t.online : t.offline}
               </p>
             </DarkCard>
             <DarkCard className="!p-4">
-              <Eyebrow dark>অতিথি এখন</Eyebrow>
+              <Eyebrow dark>{t.guestsNow}</Eyebrow>
               <div className="mt-2 flex items-center gap-3">
                 <p className="text-[28px] font-bold leading-none tracking-tight">{s.guestsNow}</p>
                 <Users size={20} aria-hidden className="text-white/50" />
               </div>
-              <p className="mt-2 break-words text-xs leading-relaxed text-white/55">{s.guestIds.join(", ") || "No guests yet"} (anonymised)</p>
+              <p className="mt-2 break-words text-xs leading-relaxed text-white/55">{s.guestIds.join(", ") || t.noGuestsYet} ({t.anonymised})</p>
             </DarkCard>
           </div>
 
           <Card>
             <div className="flex items-start justify-between gap-3">
-              <div><h2 className="font-bold">Earnings trend</h2><p className="mt-0.5 text-xs text-ink/50">{trend.note}</p></div>
-              {s.demo && <DemoBadge />}
+              <div><h2 className="font-bold">{t.earningsTrend}</h2><p className="mt-0.5 text-xs text-ink/50">{trend.note}</p></div>
+              {s.demo && <DemoBadge label={t.demoWord} />}
             </div>
             <div className="mt-4"><BarChart values={trend.values} labels={trend.labels} /></div>
           </Card>
 
           <div className="grid grid-cols-2 gap-3">
             <Card className="!p-4">
-              <h2 className="text-sm font-bold">Guest limit usage</h2>
+              <h2 className="text-sm font-bold">{t.guestLimitUsage}</h2>
               <div className="mt-3 flex justify-center">
-                <ProgressRing dark={false} pct={Math.min(100, s.guestsNow * 10)} label={String(s.guestsNow)} sub="guests now" />
+                <ProgressRing dark={false} pct={Math.min(100, s.guestsNow * 10)} label={String(s.guestsNow)} sub={t.guestsNowSub} />
               </div>
-              <p className="mt-2 text-center text-xs text-ink/50">Speed limit {s.settings.speedLimitMbps} Mbps per guest</p>
+              <p className="mt-2 text-center text-xs text-ink/50">{fmt(t.speedLimitPerGuest, { mbps: s.settings.speedLimitMbps })}</p>
             </Card>
             <Card className="!p-4">
-              <h2 className="flex items-center gap-1.5 text-sm font-bold"><Bell size={15} aria-hidden /> Alerts</h2>
+              <h2 className="flex items-center gap-1.5 text-sm font-bold"><Bell size={15} aria-hidden /> {t.alerts}</h2>
               <p className="mt-2.5 text-sm leading-relaxed text-ink/60">
-                {s.routerOnline ? "All good — your router is online and sharing." : "Router offline. Check power and broadband, then restart it."}
+                {s.routerOnline ? t.alertAllGood : t.alertRouterOffline}
               </p>
-              {s.demo && <p className="mt-2 text-xs text-ink/45">Demo alert. Real alerts appear here once your router is set up.</p>}
+              {s.demo && <p className="mt-2 text-xs text-ink/45">{t.alertDemo}</p>}
             </Card>
           </div>
 
           <Card>
-            <h2 className="flex items-center gap-2 font-bold"><MapPin size={18} aria-hidden /> My location</h2>
-            <p className="mt-1 text-sm text-ink/55">{s.hostName}{s.demo ? " · Demo location" : ""} · {s.routerOnline ? "Online" : "Offline"} (live via Supabase Realtime)</p>
+            <h2 className="flex items-center gap-2 font-bold"><MapPin size={18} aria-hidden /> {t.myLocation}</h2>
+            <p className="mt-1 text-sm text-ink/55">{hostName}{s.demo ? ` · ${t.demoLocation}` : ""} · {s.routerOnline ? t.online : t.offline} ({t.liveViaRealtime})</p>
             {notice && <p aria-live="polite" className="mt-3 rounded-2xl bg-leaf-50 p-3 text-sm font-medium text-leaf-700">{notice}</p>}
             <div className="mt-4 flex items-center justify-between">
-              <span id="sharing-label" className="font-semibold">Sharing {s.settings.sharingOn ? "ON" : "OFF"}</span>
+              <span id="sharing-label" className="font-semibold">{t.sharing} {s.settings.sharingOn ? "ON" : "OFF"}</span>
               <button type="button" role="switch" aria-checked={s.settings.sharingOn} aria-labelledby="sharing-label"
                 onClick={() => saveSettings({ ...s.settings, sharingOn: !s.settings.sharingOn })}
                 className={`relative h-8 w-14 rounded-full transition ${s.settings.sharingOn ? "bg-coal" : "bg-ink/25"}`}>
                 <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${s.settings.sharingOn ? "left-7" : "left-1"}`} />
               </button>
             </div>
-            <label htmlFor="speed" className="mt-5 block text-sm font-semibold">Guest speed limit: {s.settings.speedLimitMbps} Mbps</label>
+            <label htmlFor="speed" className="mt-5 block text-sm font-semibold">{fmt(t.guestSpeedLimit, { mbps: s.settings.speedLimitMbps })}</label>
             <input id="speed" type="range" min={1} max={50} step={1} value={s.settings.speedLimitMbps}
               onChange={(e) => setSummary({ ...s, settings: { ...s.settings, speedLimitMbps: Number(e.target.value) } })}
               onMouseUp={() => saveSettings(s.settings)} onTouchEnd={() => saveSettings(s.settings)} className="mt-2 w-full" />
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div><label htmlFor="open" className="text-sm font-semibold">Opens at</label>
+              <div><label htmlFor="open" className="text-sm font-semibold">{t.opensAt}</label>
                 <input id="open" type="time" value={s.settings.openTime} onChange={(e) => saveSettings({ ...s.settings, openTime: e.target.value })} className={inputCls} /></div>
-              <div><label htmlFor="close" className="text-sm font-semibold">Closes at</label>
+              <div><label htmlFor="close" className="text-sm font-semibold">{t.closesAt}</label>
                 <input id="close" type="time" value={s.settings.closeTime} onChange={(e) => saveSettings({ ...s.settings, closeTime: e.target.value })} className={inputCls} /></div>
             </div>
-            <p className="mt-3 text-xs text-ink/50">Changes apply to your router within a minute via the edge API.</p>
+            <p className="mt-3 text-xs text-ink/50">{t.routerApplyNote}</p>
           </Card>
 
           <Card>
-            <h2 className="flex items-center gap-2 font-bold"><Wallet size={18} aria-hidden /> UPI payout history</h2>
+            <h2 className="flex items-center gap-2 font-bold"><Wallet size={18} aria-hidden /> {t.payoutHistory}</h2>
             <ul className="mt-1 divide-y divide-appbg">
-              {s.payouts.length === 0 && <li className="py-3 text-sm text-ink/55">No payouts yet. First payout lands after your first month.</li>}
+              {s.payouts.length === 0 && <li className="py-3 text-sm text-ink/55">{t.noPayouts}</li>}
               {s.payouts.map((p) => (
                 <li key={p.id} className="flex items-center justify-between py-3 text-sm">
                   <span><span className="font-semibold">{p.period}</span>{p.upiRef && <span className="block text-xs text-ink/50">{p.upiRef}</span>}</span>
                   <span className="text-right"><span className="font-bold">₹{p.amountInr.toLocaleString("en-IN")}</span>
-                  <span className={`block text-xs font-semibold ${p.status === "paid" ? "text-leaf-600" : "text-marigold-500"}`}>{p.status}</span></span>
+                  <span className={`block text-xs font-semibold ${p.status === "paid" ? "text-leaf-600" : "text-marigold-500"}`}>{p.status === "paid" ? t.statusPaid : p.status}</span></span>
                 </li>
               ))}
             </ul>
@@ -202,15 +242,15 @@ export default function HostPage() {
           <Card>
             <div className="-mx-5 -mt-5 mb-4 flex items-center gap-3 rounded-t-3xl bg-coal px-5 py-4 text-white">
               <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10"><UserRound size={20} /></span>
-              <div><h2 className="font-extrabold tracking-tight">{s.hostName}</h2>
-              <p className="text-xs font-semibold text-emerald-300">KYC: {s.demo ? "Demo" : "Verified"} · UPI পেআউট</p></div>
+              <div><h2 className="font-extrabold tracking-tight">{hostName}</h2>
+              <p className="text-xs font-semibold text-emerald-300">{t.kyc}: {s.demo ? t.demoWord : t.verified} · {t.upiPayout}</p></div>
             </div>
-            <h2 className="sr-only">Profile</h2>
+            <h2 className="sr-only">{t.profile}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
-              <div className="flex justify-between"><dt className="text-ink/55">Name</dt><dd className="font-semibold">{s.hostName}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">Revenue share</dt><dd className="font-semibold">30%</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">Payout</dt><dd className="font-semibold">Monthly to UPI</dd></div>
-              <div className="flex justify-between"><dt className="text-ink/55">Sharing hours</dt><dd className="font-semibold">{s.settings.openTime} – {s.settings.closeTime}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">{t.name}</dt><dd className="font-semibold">{hostName}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">{t.revenueShare}</dt><dd className="font-semibold">30%</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">{t.payout}</dt><dd className="font-semibold">{t.monthlyToUpi}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">{t.sharingHours}</dt><dd className="font-semibold">{s.settings.openTime} – {s.settings.closeTime}</dd></div>
             </dl>
           </Card>
 

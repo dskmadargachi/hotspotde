@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { jsonError } from "@/lib/server";
+import { jsonError, supabaseConfigured, verifySupabaseUser } from "@/lib/server";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 const Body = z.object({
   message: z.string().min(1).max(2000), context: z.string().max(2000).optional(),
@@ -13,6 +13,10 @@ Never invent earnings figures beyond the provided context. Never ask for passwor
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid message", 422);
+  // Host-only: an open endpoint would let anyone burn the Gemini quota.
+  if (supabaseConfigured() && !(await verifySupabaseUser(req))) {
+    return jsonError("Pehle host login karein, phir assistant se poochhein.", 401);
+  }
   const key = process.env.GEMINI_API_KEY;
   if (!key) return Response.json({ reply: "AI assistant abhi configure nahi hai (GEMINI_API_KEY missing). Tab tak: earnings dashboard par dikhti hain, payout har mahine UPI par aata hai. Madad ke liye support@hotspotde.in par likhein.", demo: true });
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
