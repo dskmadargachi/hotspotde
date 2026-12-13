@@ -22,6 +22,7 @@ function LoginInner() {
   const [guestToken, setGuestToken] = useState(""); const [packId, setPackId] = useState<PackId>("hour1");
   const [upiId, setUpiId] = useState(""); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [secondsLeft, setSecondsLeft] = useState(0);
+  const [resendIn, setResendIn] = useState(0); // seconds until OTP resend is allowed (1/min)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -30,6 +31,10 @@ function LoginInner() {
   }, []);
   useEffect(() => { localStorage.setItem("hotspotde-lang", lang); document.documentElement.lang = lang === "en" ? "en" : lang === "hi" ? "hi" : "bn"; }, [lang]);
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+  useEffect(() => {
+    const id = setInterval(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const pack = useMemo(() => PACKS.find((p) => p.id === packId)!, [packId]);
   const validPhone = /^[6-9]\d{9}$/.test(phone);
@@ -44,7 +49,7 @@ function LoginInner() {
         const res = await fetch(`${API}/api/otp/request`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, sessionId }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || t.errorGeneric);
       }
-      setStep("otp");
+      setResendIn(60); setStep("otp");
     } catch (err) { setError(err instanceof Error ? err.message : t.errorGeneric); }
     finally { setBusy(false); }
   }
@@ -127,7 +132,7 @@ function LoginInner() {
             <PillButton disabled={busy} className="mt-5">{busy ? t.verifying : t.verify}</PillButton>
             <div className="mt-4 flex justify-between text-sm font-semibold">
               <button type="button" className="text-ink/70 underline" onClick={() => setStep("phone")}>{t.changeNumber}</button>
-              <button type="button" className="text-ink/70 underline" onClick={() => requestOtp()}>{t.resend}</button>
+              <button type="button" disabled={busy || resendIn > 0} className="text-ink/70 underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline" onClick={() => requestOtp()}>{resendIn > 0 ? `${t.resend} (${resendIn}s)` : t.resend}</button>
             </div>
           </form>
         )}

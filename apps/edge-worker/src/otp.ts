@@ -4,8 +4,10 @@ import type { Env } from "./types";
 
 export const OTP_TTL_SEC = 300;
 export const OTP_MAX_ATTEMPTS = 5;
-const RATE_LIMIT_MAX = 3; // requests per phone per window
-const RATE_LIMIT_WINDOW_SEC = 600;
+// One OTP per phone per minute: resend is allowed after 60s, but no faster,
+// so a number can't be spammed (anti-spam / WhatsApp-ban protection).
+const RATE_LIMIT_MAX = 1; // requests per phone per window
+const RATE_LIMIT_WINDOW_SEC = 60;
 
 /** Normalise to a bare 10-digit Indian mobile number, or null if invalid. */
 export function normalizeIndianPhone(input: unknown): string | null {
@@ -23,7 +25,8 @@ async function otpHash(env: Env, phone: string, code: string): Promise<string> {
 
 /** Returns false when the phone has exceeded the OTP request rate limit. */
 export async function checkOtpRateLimit(env: Env, phone: string): Promise<boolean> {
-  const key = `otp-rl:${await sha256Hex(phone)}`;
+  // otp-rl2: new prefix so blocks from the old 3-per-10-min limit clear at deploy.
+  const key = `otp-rl2:${await sha256Hex(phone)}`;
   const raw = await env.SESSIONS.get(key);
   const count = raw ? parseInt(raw, 10) || 0 : 0;
   if (count >= RATE_LIMIT_MAX) return false;
