@@ -25,13 +25,12 @@ export default function Header() {
 
   return (
     <header className="py-3.5">
-      {/* One line on every page: logo, language toggle, and the
-          Dashboard / Owner-login pill. The "Hotspot De" wordmark only
-          appears when the row is wide enough to hold all three. */}
+      {/* One line on every page: logo + "Hotspot De" name, the minimized
+          language dropdown, and the Dashboard / Owner-login pill. */}
       <div className="flex items-center justify-between gap-1.5">
-        <Link href="/" aria-label="Hotspot De" className="flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
-          <Logo size={36} />
-          <span className="hidden whitespace-nowrap min-[440px]:inline">Hotspot De</span>
+        <Link href="/" aria-label="Hotspot De" className="flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
+          <Logo size={34} />
+          <span className="whitespace-nowrap text-[15px]">Hotspot De</span>
         </Link>
         <LanguageSwitcher />
         {signedIn === null ? (
