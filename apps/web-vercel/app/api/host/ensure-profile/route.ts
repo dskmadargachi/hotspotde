@@ -31,15 +31,20 @@ export async function POST(req: Request) {
         await sql`UPDATE hosts SET supabase_user_id = ${user.id}, updated_at = now() WHERE id = ${host.id}`;
       return Response.json({ ok: true, exists: true, hostName: String(host.full_name ?? "") });
     }
-    if (!parsed.data.fullName || !parsed.data.phone)
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const fullName = parsed.data.fullName
+      || (typeof meta.full_name === "string" && meta.full_name.trim().length >= 2 ? meta.full_name.trim() : undefined);
+    const phone = parsed.data.phone
+      || (typeof meta.phone === "string" && /^[6-9]\d{9}$/.test(meta.phone) ? meta.phone : undefined);
+    if (!fullName || !phone)
       return jsonError("Add your name and mobile number to finish creating your host account.", 422, "profile_incomplete");
-    const phoneE164 = `+91${parsed.data.phone}`;
+    const phoneE164 = `+91${phone}`;
     const clash = await sql`SELECT id FROM hosts WHERE phone_e164 = ${phoneE164} LIMIT 1`;
     if (clash.length)
-      return jsonError("This mobile number already has a host account. Log in with mobile OTP instead.", 409, "phone_in_use");
+      return jsonError("You already have an account with this number. Log in with your password.", 409, "account_exists");
     const cfg = await readPlatformConfig(sql);
     const rows = await sql`INSERT INTO hosts (supabase_user_id, full_name, phone_e164, email, revenue_share_pct)
-      VALUES (${user.id}, ${parsed.data.fullName}, ${phoneE164}, ${email || null}, ${cfg.settings.defaultSharePct})
+      VALUES (${user.id}, ${fullName}, ${phoneE164}, ${email || null}, ${cfg.settings.defaultSharePct})
       RETURNING id, full_name`;
     return Response.json({ ok: true, exists: false, created: true, hostName: String((rows[0] as Record<string, unknown>).full_name ?? "") });
   } catch (e) {

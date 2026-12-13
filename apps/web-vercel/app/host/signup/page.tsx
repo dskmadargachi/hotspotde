@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Store } from "lucide-react";
-import { Card, PageHead } from "@/components/ui";
+import { Card } from "@/components/ui";
 import HostAuthForm from "@/components/HostAuthForm";
 import { useLang } from "@/components/LanguageProvider";
 
@@ -10,13 +10,19 @@ export default function HostSignupPage() {
   const { t } = useLang();
   const router = useRouter();
   return (
-    <div className="space-y-5 pb-4">
-      <PageHead eyebrow={t.ownerMode} title={t.createHostAccount}
-        subtitle={t.createHostAccountSub} icon={Store} />
+    <div className="mx-auto w-full max-w-md space-y-4 pb-4">
+      <div className="pt-2 text-center">
+        <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-coal text-white shadow-soft">
+          <Store size={26} />
+        </span>
+        <p className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-ink/45">{t.ownerMode}</p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{t.createHostAccount}</h1>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">{t.createHostAccountSub}</p>
+      </div>
       <Card className="!p-4 sm:!p-5">
-        <HostAuthForm mode="signup" onDone={() => router.push("/host")} />
+        <HostAuthForm onDone={() => router.push("/host")} />
         <p className="mt-5 border-t border-appbg pt-4 text-center text-sm">
-          <Link href="/host" className="font-semibold text-ink/70 underline">
+          <Link href="/host" className="font-bold text-ink underline">
             {t.alreadyHaveAccount}
           </Link>
         </p>

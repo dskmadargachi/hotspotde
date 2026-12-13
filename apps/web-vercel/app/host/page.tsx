@@ -7,7 +7,6 @@ import { CountUp, Reveal, Skeleton } from "@/components/motion";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useLang } from "@/components/LanguageProvider";
 import { useRole } from "@/components/RoleProvider";
-import HostAuthForm from "@/components/HostAuthForm";
 import { fmt } from "@/lib/i18n";
 
 type Summary = {
@@ -36,8 +35,8 @@ const DEMO_SUMMARY: Summary = {
 export default function HostPage() {
   const { t } = useLang();
   const { hostSession, setHostSession } = useRole();
-  const [loginMethod, setLoginMethod] = useState<"otp" | "password">("otp");
-  const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
+  const [identifier, setIdentifier] = useState(""); const [password, setPassword] = useState("");
+  const [needsConfirm, setNeedsConfirm] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [upiDraft, setUpiDraft] = useState<string | null>(null);
@@ -91,6 +90,11 @@ export default function HostPage() {
   }, [t.dashboardLoadError, hostSession]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("forgot") === "1")
+      setNotice(t.resetSentGeneric);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
     if (hostSession) { authRef.current = { resolved: true, signedIn: true }; loadSummary(); }
     const supabase = getSupabase();
     if (!supabase) { if (!hostSession) setSummary(DEMO_SUMMARY); return; }
@@ -118,34 +122,77 @@ export default function HostPage() {
   }, [loadSummary]);
 
   async function signIn(e: React.FormEvent) {
-    e.preventDefault(); setError(""); setBusy(true);
-    const supabase = getSupabase();
-    if (!supabase) { setError(t.supabaseNotConfigured); setBusy(false); return; }
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) {
-      const m = error.message.toLowerCase();
-      setError(m.includes("invalid login") || m.includes("invalid credentials")
-        ? t.invalidCredentials
-        : m.includes("email not confirmed")
-          ? t.emailNotConfirmed
-          : m.includes("rate") || m.includes("too many")
-            ? t.tooManyTries
-            : t.loginFailed);
+    e.preventDefault(); setError(""); setNotice(""); setNeedsConfirm(false);
+    const id = identifier.trim();
+    const digits = id.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+    if (!/^[6-9]\d{9}$/.test(digits) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)) {
+      setError(t.invalidIdentifier); return;
     }
-    setBusy(false);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/host/password-login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: id, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.code === "email_not_confirmed") { setNeedsConfirm(true); setError(t.emailNotConfirmed); }
+        else if (data.code === "account_not_found") setError(t.accountNotFound);
+        else if (data.code === "rate_limited") setError(t.tooManyTries);
+        else if (data.code === "invalid_identifier") setError(t.invalidIdentifier);
+        else setError(t.invalidCredentials);
+        return;
+      }
+      if (data.hostToken) {
+        setHostSession({
+          token: data.hostToken, phone: data.phone || "",
+          name: data.hostName || "", expiresAt: Date.now() + 30 * 24 * 3600 * 1000,
+        });
+        loadSummary();
+      } else if (data.needsProfile && data.supabase) {
+        const supabase = getSupabase();
+        if (supabase) {
+          await supabase.auth.setSession({
+            access_token: data.supabase.accessToken, refresh_token: data.supabase.refreshToken,
+          });
+          await fetch("/api/host/ensure-profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.supabase.accessToken}` },
+            body: "{}",
+          }).catch(() => null);
+        }
+        loadSummary();
+      }
+    } catch { setError(t.loginFailed); }
+    finally { setBusy(false); }
   }
   async function forgotPassword() {
     setError(""); setNotice("");
-    if (!email.trim()) { setLoginMethod("password"); setError(t.enterEmailFirst); return; }
-    const supabase = getSupabase();
-    if (!supabase) { setError(t.supabaseNotConfigured); return; }
+    if (!identifier.trim()) { setError(t.invalidIdentifier); return; }
     setBusy(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/host/reset`,
+    try {
+      const res = await fetch("/api/host/forgot-password", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: identifier.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.code === "no_email_on_account") setError(t.noEmailOnAccount);
+      else if (!res.ok) setError(t.resetLinkFailed);
+      else setNotice(t.resetSentGeneric);
+    } catch { setError(t.resetLinkFailed); }
+    finally { setBusy(false); }
+  }
+  async function resendConfirmation() {
+    const supabase = getSupabase();
+    if (!supabase || !identifier.includes("@")) return;
+    setBusy(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup", email: identifier.trim().toLowerCase(),
+      options: { emailRedirectTo: `${window.location.origin}/host` },
     });
     setBusy(false);
-    if (error) setError(t.resetLinkFailed);
-    else setNotice(t.resetLinkSent);
+    if (error) setError(t.genericAuthError);
+    else { setError(""); setNotice(t.resendConfirmationSent); }
   }
   async function saveSettings(next: Summary["settings"] & { upiId?: string }) {
     setSummary((s) => (s ? { ...s, settings: next } : s)); setNotice("");
@@ -197,49 +244,51 @@ export default function HostPage() {
       {signedIn && error && <Banner key={error}>{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</Banner>}
 
       {!signedIn && (
-        <Card className="!p-4 sm:!p-5">
-          <h2 className="text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
-          <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
-          {loginMethod === "otp" ? (
-            <div className="mt-4">
-              <HostAuthForm mode="login" onDone={loadSummary} />
+        <Card className="mx-auto w-full max-w-md !p-4 sm:!p-5">
+          <div className="text-center">
+            <span aria-hidden className="mx-auto grid h-12 w-12 place-items-center rounded-3xl bg-coal text-white">
+              <Store size={22} />
+            </span>
+            <h2 className="mt-3 text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
+            <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
+          </div>
+          <form onSubmit={signIn} className="mt-2" noValidate>
+            {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
+            {needsConfirm && identifier.includes("@") && (
+              <button type="button" disabled={busy} onClick={resendConfirmation}
+                className="hd-tap mt-2.5 w-full rounded-full bg-ink/5 py-2.5 text-sm font-bold text-ink/75 disabled:opacity-40">
+                {t.resendConfirmation}
+              </button>
+            )}
+            <label htmlFor="identifier" className="mt-4 block text-sm font-semibold">{t.emailOrMobile}</label>
+            <input id="identifier" type="text" autoComplete="username" value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)} className={inputCls} />
+            <p className="mt-1.5 text-xs text-ink/50">{t.loginIdentifierHint}</p>
+            <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
+            <div className="relative">
+              <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
+                value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
+              <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+                className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
+                {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
+              </button>
             </div>
-          ) : (
-            <form onSubmit={signIn} className="mt-2">
-              {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
-              <label htmlFor="email" className="mt-4 block text-sm font-semibold">{t.email}</label>
-              <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
-              <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
-              <div className="relative">
-                <input id="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
-                <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
-                  {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
-                </button>
-              </div>
-              <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
-              {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
-            </form>
-          )}
-          {/* Below sign-in: forgot/reset password AND create account, both visible. */}
-          <div className="mt-5 grid grid-cols-1 gap-2 border-t border-appbg pt-4 min-[380px]:grid-cols-2">
+            <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
+            {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
+          </form>
+          <p className="mt-4 text-center">
             <button type="button" disabled={busy} onClick={forgotPassword}
-              className="hd-tap rounded-full bg-ink/5 px-3 py-2.5 text-center text-[13px] font-bold text-ink/75 disabled:opacity-40">
-              {t.forgotPassword}
+              className="text-sm font-bold text-ink underline disabled:opacity-40">
+              {t.forgotPasswordShort}
             </button>
+          </p>
+          <div className="mt-4 border-t border-appbg pt-4">
             <Link href="/host/signup"
-              className="hd-tap rounded-full bg-coal px-3 py-2.5 text-center text-[13px] font-bold text-white hover:bg-black">
+              className="hd-tap flex w-full items-center justify-center rounded-full bg-ink/5 py-3 text-sm font-bold text-ink">
               {t.createHostAccount}
             </Link>
           </div>
-          <p className="mt-3 text-center text-sm">
-            <button type="button"
-              onClick={() => { setLoginMethod(loginMethod === "otp" ? "password" : "otp"); setError(""); }}
-              className="font-semibold text-ink/70 underline">
-              {loginMethod === "otp" ? t.loginWithPassword : t.loginWithOtp}
-            </button>
-          </p>
         </Card>
       )}
 

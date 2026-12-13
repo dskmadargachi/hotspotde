@@ -45,6 +45,7 @@ export function ensurePlatformSchema(sql: Sql): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
     await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'approved'`;
     await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS max_guests INTEGER NOT NULL DEFAULT 20`;
+    await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS password_hash TEXT`;
     await sql`ALTER TABLE routers ADD COLUMN IF NOT EXISTS config_version INTEGER`;
     await sql`ALTER TABLE routers ADD COLUMN IF NOT EXISTS config_applied_at TIMESTAMPTZ`;
     await sql`ALTER TABLE guest_sessions ADD COLUMN IF NOT EXISTS abuse_flagged BOOLEAN NOT NULL DEFAULT FALSE`;

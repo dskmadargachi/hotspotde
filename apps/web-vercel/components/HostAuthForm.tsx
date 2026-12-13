@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Mail, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { Eye, EyeOff, Mail, MailCheck, Smartphone, UserRound } from "lucide-react";
 import { Banner, PillButton } from "@/components/ui";
 import { getSupabase } from "@/lib/supabase";
 import { API_BASE } from "@/lib/guest";
@@ -9,14 +10,15 @@ import { useRole } from "@/components/RoleProvider";
 import { fmt } from "@/lib/i18n";
 
 type Tab = "mobile" | "email";
-type Step = "details" | "otp" | "profile";
+type Step = "details" | "otp" | "confirmEmail" | "exists" | "profile";
 
-/** Host (owner) signup/login with Mobile WhatsApp OTP or Email OTP.
- *  Email+password login stays on /host as an alternative. */
-export default function HostAuthForm({ mode, onDone }: {
-  mode: "signup" | "login";
-  onDone?: () => void;
-}) {
+/** Host (owner) SIGN-UP only. Login is password-only on /host.
+ *  - Mobile tab: name + number + password, confirmed by WhatsApp OTP.
+ *  - Email tab: name + number + email + password, confirmed by the
+ *    Supabase confirmation EMAIL LINK (no OTP anywhere).
+ *  Existing mobile/email shows "already have an account" with
+ *  Log in / Forgot password actions. */
+export default function HostAuthForm({ onDone }: { onDone?: () => void }) {
   const { t } = useLang();
   const { setHostSession } = useRole();
   const [tab, setTab] = useState<Tab>("mobile");
@@ -24,6 +26,9 @@ export default function HostAuthForm({ mode, onDone }: {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,13 +53,39 @@ export default function HostAuthForm({ mode, onDone }: {
     setTab(next); setStep("details"); setCode(""); setError(""); setNotice("");
   }
 
-  async function sendOtp(e?: React.FormEvent) {
-    e?.preventDefault(); setError(""); setNotice("");
-    if (tab === "mobile") {
-      if (!validPhone) { setError(t.invalidMobile); return; }
-      if (mode === "signup" && name.trim().length < 2) { setError(t.nameRequired); return; }
-      setBusy(true);
-      try {
+  function validateDetails(): boolean {
+    if (name.trim().length < 2) { setError(t.nameRequired); return false; }
+    if (!validPhone) { setError(t.invalidMobile); return false; }
+    if (tab === "email" && !validEmail) { setError(t.invalidEmail); return false; }
+    if (tab === "mobile" && email.trim() && !validEmail) { setError(t.invalidEmail); return false; }
+    if (password.length < 8) { setError(t.signupPasswordTooShort); return false; }
+    if (password !== confirm) { setError(t.signupPasswordsDontMatch); return false; }
+    return true;
+  }
+
+  /** Returns true if an account already exists (shows exists screen). */
+  async function checkExisting(): Promise<boolean> {
+    try {
+      const res = await fetch("/api/host/check-account", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: phone.trim(),
+          ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.exists) { setStep("exists"); return true; }
+    } catch { /* pre-check is best-effort; server enforces again */ }
+    return false;
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setError(""); setNotice("");
+    if (!validateDetails()) return;
+    setBusy(true);
+    try {
+      if (await checkExisting()) return;
+      if (tab === "mobile") {
         const res = await fetch(`${API_BASE}/api/otp/request`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone: phone.trim() }),
@@ -62,21 +93,62 @@ export default function HostAuthForm({ mode, onDone }: {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || t.genericAuthError);
         setStep("otp"); setNotice(t.otpSentWhatsapp); startCountdown();
-      } catch (err) { setError(err instanceof Error ? err.message : t.genericAuthError); }
-      finally { setBusy(false); }
-    } else {
-      if (!validEmail) { setError(t.invalidEmail); return; }
-      const supabase = getSupabase();
-      if (!supabase) { setError(t.supabaseNotConfigured); return; }
-      setBusy(true);
-      const { error: err } = await supabase.auth.signInWithOtp({
-        email: email.trim().toLowerCase(),
-        options: { shouldCreateUser: mode === "signup" },
+      } else {
+        const supabase = getSupabase();
+        if (!supabase) { setError(t.supabaseNotConfigured); return; }
+        const { data, error: err } = await supabase.auth.signUp({
+          email: email.trim().toLowerCase(),
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/host`,
+            data: { full_name: name.trim(), phone: phone.trim() },
+          },
+        });
+        if (err) {
+          const m = err.message.toLowerCase();
+          if (m.includes("already") || m.includes("registered")) { setStep("exists"); return; }
+          if (m.includes("password")) { setError(t.signupPasswordTooShort); return; }
+          throw new Error(t.genericAuthError);
+        }
+        // Supabase hides existing confirmed users: user returned with no
+        // identities means the email is already registered.
+        if (data.user && (data.user.identities?.length ?? 0) === 0) { setStep("exists"); return; }
+        if (data.session) {
+          // Email confirmation disabled in Supabase: account is live now.
+          if (await ensureProfile(true)) onDone?.();
+          return;
+        }
+        setStep("confirmEmail"); startCountdown();
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : t.genericAuthError); }
+    finally { setBusy(false); }
+  }
+
+  async function resendOtp() {
+    setError(""); setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/otp/request`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: phone.trim() }),
       });
-      setBusy(false);
-      if (err) { setError(t.genericAuthError); return; }
-      setStep("otp"); setNotice(t.otpSentEmail); startCountdown();
-    }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || t.genericAuthError);
+      setNotice(t.otpSentWhatsapp); startCountdown();
+    } catch (err) { setError(err instanceof Error ? err.message : t.genericAuthError); }
+    finally { setBusy(false); }
+  }
+
+  async function resendConfirmation() {
+    const supabase = getSupabase();
+    if (!supabase) { setError(t.supabaseNotConfigured); return; }
+    setError(""); setBusy(true);
+    const { error: err } = await supabase.auth.resend({
+      type: "signup", email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: `${window.location.origin}/host` },
+    });
+    setBusy(false);
+    if (err) { setError(t.genericAuthError); return; }
+    setNotice(t.resendConfirmationSent); startCountdown();
   }
 
   async function ensureProfile(withDetails: boolean): Promise<boolean> {
@@ -90,53 +162,42 @@ export default function HostAuthForm({ mode, onDone }: {
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) return true;
+    if (data.code === "account_exists") { setStep("exists"); return false; }
     if (data.code === "profile_incomplete") { setStep("profile"); setError(""); return false; }
-    setError(data.code === "phone_in_use" ? t.phoneInUse : t.genericAuthError);
+    setError(t.genericAuthError);
     return false;
   }
 
-  async function verify(e: React.FormEvent) {
+  async function verifyOtp(e: React.FormEvent) {
     e.preventDefault(); setError("");
     if (!/^\d{6}$/.test(code.trim())) { setError(t.otpWrong); return; }
     setBusy(true);
     try {
-      if (tab === "mobile") {
-        const vRes = await fetch(`${API_BASE}/api/host/otp/verify`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone: phone.trim(), code: code.trim() }),
-        });
-        const vData = await vRes.json().catch(() => ({}));
-        if (!vRes.ok || !vData.phoneToken) throw new Error(vData.message || t.otpWrong);
-        const res = await fetch("/api/host/mobile-auth", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            phoneToken: vData.phoneToken, mode,
-            ...(mode === "signup" ? { fullName: name.trim(), email: email.trim() || undefined } : {}),
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.hostToken) {
-          throw new Error(
-            data.code === "host_not_found" ? t.hostNotFoundMobile
-            : data.code === "email_in_use" ? t.emailInUse
-            : data.code === "mobile_login_not_configured" ? t.mobileLoginNotReady
-            : t.genericAuthError);
-        }
-        setHostSession({
-          token: data.hostToken, phone: data.phone || phone.trim(),
-          name: data.hostName || name.trim(),
-          expiresAt: Date.now() + 30 * 24 * 3600 * 1000,
-        });
-        onDone?.();
-      } else {
-        const supabase = getSupabase();
-        if (!supabase) throw new Error(t.supabaseNotConfigured);
-        const { error: err } = await supabase.auth.verifyOtp({
-          email: email.trim().toLowerCase(), token: code.trim(), type: "email",
-        });
-        if (err) throw new Error(t.otpWrong);
-        if (await ensureProfile(false)) onDone?.();
+      const vRes = await fetch(`${API_BASE}/api/host/otp/verify`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: phone.trim(), code: code.trim() }),
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (!vRes.ok || !vData.phoneToken) throw new Error(vData.message || t.otpWrong);
+      const res = await fetch("/api/host/mobile-auth", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phoneToken: vData.phoneToken, mode: "signup",
+          fullName: name.trim(), password,
+          email: email.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.code === "account_exists") { setStep("exists"); return; }
+      if (!res.ok || !data.hostToken) {
+        throw new Error(data.code === "mobile_login_not_configured" ? t.mobileLoginNotReady : t.genericAuthError);
       }
+      setHostSession({
+        token: data.hostToken, phone: data.phone || phone.trim(),
+        name: data.hostName || name.trim(),
+        expiresAt: Date.now() + 30 * 24 * 3600 * 1000,
+      });
+      onDone?.();
     } catch (err) { setError(err instanceof Error ? err.message : t.genericAuthError); }
     finally { setBusy(false); }
   }
@@ -149,6 +210,86 @@ export default function HostAuthForm({ mode, onDone }: {
     const ok = await ensureProfile(true);
     setBusy(false);
     if (ok) onDone?.();
+  }
+
+  const passwordField = (id: string, label: string, value: string, set: (v: string) => void, autoComplete: string) => (
+    <>
+      <label htmlFor={id} className="mt-4 block text-sm font-semibold">{label}</label>
+      <div className="relative">
+        <input id={id} type={showPassword ? "text" : "password"} autoComplete={autoComplete}
+          value={value} onChange={(e) => set(e.target.value)} className={`${inputCls} pr-12`} />
+        <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
+          onClick={() => setShowPassword((v) => !v)}
+          className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
+          {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
+        </button>
+      </div>
+    </>
+  );
+
+  const phoneField = (id: string) => (
+    <>
+      <label htmlFor={id} className="mt-4 block text-sm font-semibold">{t.mobileNumber}</label>
+      <div className="mt-1.5 flex items-stretch gap-2">
+        <span className="grid place-items-center rounded-2xl bg-appbg px-3 font-bold">+91</span>
+        <input id={id} type="tel" inputMode="numeric" autoComplete="tel-national"
+          maxLength={10} value={phone}
+          onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+          className={`${inputCls} !mt-0 flex-1`} />
+      </div>
+    </>
+  );
+
+  if (step === "exists") {
+    return (
+      <div className="py-2 text-center">
+        <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-appbg">
+          <UserRound size={26} />
+        </span>
+        <h3 className="mt-3 text-lg font-extrabold tracking-tight">{t.accountExistsTitle}</h3>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">{t.accountExistsText}</p>
+        <Link href="/host" className="hd-tap mt-5 flex w-full items-center justify-center rounded-full bg-coal py-3.5 font-bold text-white hover:bg-black">
+          {t.goToLogin}
+        </Link>
+        <Link href="/host?forgot=1" className="hd-tap mt-2.5 flex w-full items-center justify-center rounded-full bg-ink/5 py-3 text-sm font-bold text-ink/75">
+          {t.forgotPasswordShort}
+        </Link>
+      </div>
+    );
+  }
+
+  if (step === "confirmEmail") {
+    return (
+      <div className="py-2">
+        <div className="text-center">
+          <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-leaf-700">
+            <MailCheck size={26} />
+          </span>
+          <h3 className="mt-3 text-lg font-extrabold tracking-tight">{t.checkInboxTitle}</h3>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-ink/55">{t.checkInboxText}</p>
+          <p className="mt-2 break-all text-sm font-bold">{email.trim().toLowerCase()}</p>
+          <p className="mx-auto mt-2 max-w-sm rounded-2xl bg-appbg px-3.5 py-2.5 text-xs font-semibold text-ink/60">
+            {t.confirmationNotWhatsapp}
+          </p>
+        </div>
+        {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
+        {notice && !error && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
+        <div className="mt-4 rounded-2xl bg-appbg px-4 py-3 text-sm">
+          <p className="font-bold">{t.mailNotComing}</p>
+          <p className="mt-0.5 text-ink/55">{t.mailNotComingTips}</p>
+        </div>
+        <button type="button" disabled={busy || resendIn > 0} onClick={resendConfirmation}
+          className="hd-tap mt-4 w-full rounded-full bg-coal py-3.5 font-bold text-white disabled:opacity-40">
+          {resendIn > 0 ? fmt(t.resendConfirmationIn, { sec: resendIn }) : t.resendConfirmation}
+        </button>
+        <p className="mt-3 text-center text-sm text-ink/55">{t.confirmThenLogin}</p>
+        <div className="mt-3 flex items-center justify-center gap-4 text-sm font-semibold">
+          <button type="button" onClick={() => { setStep("details"); setNotice(""); setError(""); }}
+            className="text-ink/70 underline">{t.changeEmail}</button>
+          <Link href="/host" className="text-ink/70 underline">{t.goToLogin}</Link>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -168,50 +309,28 @@ export default function HostAuthForm({ mode, onDone }: {
       {notice && !error && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
 
       {step === "details" && (
-        <form onSubmit={sendOtp} noValidate>
-          {mode === "signup" && (
-            <>
-              <label htmlFor="host-name" className="mt-4 block text-sm font-semibold">{t.fullName}</label>
-              <input id="host-name" type="text" autoComplete="name" value={name}
-                onChange={(e) => setName(e.target.value)} className={inputCls} />
-            </>
-          )}
-          {tab === "mobile" ? (
-            <>
-              <label htmlFor="host-phone" className="mt-4 block text-sm font-semibold">{t.mobileNumber}</label>
-              <div className="mt-1.5 flex items-stretch gap-2">
-                <span className="grid place-items-center rounded-2xl bg-appbg px-3 font-bold">+91</span>
-                <input id="host-phone" type="tel" inputMode="numeric" autoComplete="tel-national"
-                  maxLength={10} value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  className={`${inputCls} !mt-0 flex-1`} />
-              </div>
-              {mode === "signup" && (
-                <>
-                  <label htmlFor="host-email-opt" className="mt-4 block text-sm font-semibold">{t.emailOptional}</label>
-                  <input id="host-email-opt" type="email" autoComplete="email" value={email}
-                    onChange={(e) => setEmail(e.target.value)} className={inputCls} />
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <label htmlFor="host-email" className="mt-4 block text-sm font-semibold">{t.email}</label>
-              <input id="host-email" type="email" autoComplete="email" value={email}
-                onChange={(e) => setEmail(e.target.value)} className={inputCls} />
-            </>
-          )}
-          <PillButton loading={busy} className="mt-5">
-            {mode === "signup" ? t.signUp : tab === "mobile" ? t.sendOtpWhatsapp : t.sendOtpEmail}
-          </PillButton>
-          {mode === "signup" && (
-            <p className="mt-2.5 text-center text-xs text-ink/50">{t.signupOtpNote}</p>
-          )}
+        <form onSubmit={submit} noValidate>
+          <label htmlFor="host-name" className="mt-4 block text-sm font-semibold">{t.fullName}</label>
+          <input id="host-name" type="text" autoComplete="name" value={name}
+            onChange={(e) => setName(e.target.value)} className={inputCls} />
+          {phoneField("host-phone")}
+          <label htmlFor="host-email" className="mt-4 block text-sm font-semibold">
+            {tab === "email" ? t.email : t.emailOptional}
+          </label>
+          <input id="host-email" type="email" autoComplete="email" value={email}
+            onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+          {passwordField("host-password", t.createPassword, password, setPassword, "new-password")}
+          <p className="mt-1.5 text-xs text-ink/50">{t.passwordHint}</p>
+          {passwordField("host-confirm", t.confirmPasswordLabel, confirm, setConfirm, "new-password")}
+          <PillButton loading={busy} className="mt-5">{t.signUp}</PillButton>
+          <p className="mt-2.5 text-center text-xs text-ink/50">
+            {tab === "mobile" ? t.signupMobileNote : t.signupEmailNote}
+          </p>
         </form>
       )}
 
       {step === "otp" && (
-        <form onSubmit={verify} noValidate>
+        <form onSubmit={verifyOtp} noValidate>
           <label htmlFor="host-otp" className="mt-4 block text-sm font-semibold">{t.hostEnterOtp}</label>
           <input id="host-otp" type="text" inputMode="numeric" autoComplete="one-time-code"
             maxLength={6} value={code}
@@ -219,7 +338,7 @@ export default function HostAuthForm({ mode, onDone }: {
             className={`${inputCls} text-center text-xl font-extrabold tracking-[0.35em]`} />
           <PillButton loading={busy} className="mt-5">{t.verifyAndContinue}</PillButton>
           <p className="mt-3 text-center text-sm">
-            <button type="button" disabled={busy || resendIn > 0} onClick={() => sendOtp()}
+            <button type="button" disabled={busy || resendIn > 0} onClick={resendOtp}
               className="font-semibold text-ink/70 underline disabled:opacity-40">
               {resendIn > 0 ? fmt(t.resendOtpIn, { sec: resendIn }) : t.hostResendOtp}
             </button>
@@ -234,14 +353,7 @@ export default function HostAuthForm({ mode, onDone }: {
           <label htmlFor="host-name2" className="mt-4 block text-sm font-semibold">{t.fullName}</label>
           <input id="host-name2" type="text" autoComplete="name" value={name}
             onChange={(e) => setName(e.target.value)} className={inputCls} />
-          <label htmlFor="host-phone2" className="mt-4 block text-sm font-semibold">{t.mobileNumber}</label>
-          <div className="mt-1.5 flex items-stretch gap-2">
-            <span className="grid place-items-center rounded-2xl bg-appbg px-3 font-bold">+91</span>
-            <input id="host-phone2" type="tel" inputMode="numeric" autoComplete="tel-national"
-              maxLength={10} value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-              className={`${inputCls} !mt-0 flex-1`} />
-          </div>
+          {phoneField("host-phone2")}
           <PillButton loading={busy} className="mt-5">{t.completeSignup}</PillButton>
         </form>
       )}
