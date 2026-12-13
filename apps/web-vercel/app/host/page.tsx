@@ -29,7 +29,7 @@ export default function HostPage() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(""); const [errorCode, setErrorCode] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false);
   const configured = isSupabaseConfigured();
   // Whether the initial auth check has finished, and whether it found a
   // session. Demo figures may only be shown once we know the visitor is
@@ -49,9 +49,13 @@ export default function HostPage() {
     }
     try {
       const res = await fetch("/api/host/summary", { headers: { Authorization: `Bearer ${session.access_token}` } });
-      if (!res.ok) throw new Error("summary failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { code?: string };
+        setErrorCode(body.code || `http_${res.status}`);
+        throw new Error("summary failed");
+      }
       setSummary(await res.json());
-      setError("");
+      setError(""); setErrorCode("");
     } catch {
       // A logged-in host whose summary fails must not keep seeing demo
       // figures as if they were real: clear them and show the error.
@@ -149,7 +153,7 @@ export default function HostPage() {
         </p>
       )}
 
-      {userEmail && error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+      {userEmail && error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</p>}
 
       {!userEmail && (
         <Card>

@@ -9,10 +9,10 @@ export async function GET(req: Request) {
   const sql = getSql();
   if (!sql || !supabaseConfigured()) return Response.json(DEMO); // clearly-marked demo fallback
   const user = await verifySupabaseUser(req);
-  if (!user) return jsonError("Unauthorized", 401);
+  if (!user) return jsonError("Unauthorized", 401, "unauthorized");
   try {
-    const hosts = await sql`SELECT * FROM hosts WHERE supabase_user_id = ${user.id} OR email = ${user.email} LIMIT 1`;
-    if (!hosts.length) return jsonError("Host profile not found", 404);
+    const hosts = await sql`SELECT * FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
+    if (!hosts.length) return jsonError("Host profile not found", 404, "host_not_found");
     const host = hosts[0] as Record<string, unknown>;
     const hostId = host.id as string;
     // Anonymised guests only: short hash prefix, never raw phone numbers.
@@ -44,5 +44,5 @@ export async function GET(req: Request) {
         speedLimitMbps: Math.max(1, Math.round(Number(host.speed_limit_kbps ?? 5120) / 1024)),
         openTime: String(hours.start ?? "06:00").slice(0,5), closeTime: String(hours.end ?? "23:00").slice(0,5) },
     });
-  } catch (e) { console.error("host summary", e); return jsonError("Could not load host summary", 500); }
+  } catch (e) { console.error("host summary", e); return jsonError("Could not load host summary", 500, "summary_failed"); }
 }
