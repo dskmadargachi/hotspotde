@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     return jsonError("Pehle host login karein, phir assistant se poochhein.", 401);
   }
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return Response.json({ reply: "AI assistant abhi configure nahi hai (GEMINI_API_KEY missing). Tab tak: earnings dashboard par dikhti hain, payout har mahine UPI par aata hai. Madad ke liye support@hotspotde.in par likhein.", demo: true });
+  if (!key) return Response.json({ reply: "AI assistant abhi configure nahi hai (GEMINI_API_KEY missing). Tab tak: earnings dashboard par dikhti hain, payout har mahine UPI par aata hai. Madad ke liye support@hotspotde.in par likhein." });
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const contents = [
     ...(parsed.data.history ?? []).map((h) => ({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: h.text }] })),

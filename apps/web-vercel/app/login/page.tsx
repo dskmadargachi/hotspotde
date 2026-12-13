@@ -10,7 +10,7 @@ import PackTiles from "@/components/PackTiles";
 import { useRole } from "@/components/RoleProvider";
 import { guestTokenClaims, makeGuestSession } from "@/lib/roles";
 import { fmt } from "@/lib/i18n";
-import { Banner, Card, DemoBadge, PageHead, PillButton, PillLink, Stepper } from "@/components/ui";
+import { Banner, Card, PageHead, PillButton, PillLink, Stepper } from "@/components/ui";
 import { Skeleton } from "@/components/motion";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://hotspotde-api.rajesh-b8a.workers.dev").replace(/\/$/, "");
@@ -154,7 +154,6 @@ function LoginInner() {
       )}
       <RoleGate>
       <Stepper steps={[t.stepNumber, t.stepOtp, t.stepPack, t.stepOnline]} current={step === "phone" ? 0 : step === "otp" ? 1 : step === "done" ? 3 : 2} />
-      {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
       {!sessionId && !DEMO && step === "pack" && (
         <p className="rounded-2xl bg-white px-4 py-2.5 text-[13px] font-medium leading-snug text-ink/60">{t.noWifiShort}</p>
       )}

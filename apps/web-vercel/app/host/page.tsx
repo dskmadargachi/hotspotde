@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, Download, Eye, EyeOff, LogOut, MapPin, Printer, QrCode, Store, UserRound, Users, Wallet } from "lucide-react";
-import { Banner, BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
+import { Banner, BarChart, Card, DarkCard, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { CountUp, Reveal, Skeleton } from "@/components/motion";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useLang } from "@/components/LanguageProvider";
@@ -10,7 +10,7 @@ import { useRole } from "@/components/RoleProvider";
 import { fmt } from "@/lib/i18n";
 
 type Summary = {
-  demo?: boolean; hostName: string; routerOnline: boolean; routerId?: string;
+hostName: string; routerOnline: boolean; routerId?: string;
   guestsNow: number; guestIds: string[]; earningsTodayInr: number; earningsMonthInr: number;
   payouts: { id: string; period: string; amountInr: number; status: string; upiRef?: string }[];
   revenueSharePct?: number; upiId?: string; accountStatus?: string;
@@ -18,18 +18,6 @@ type Summary = {
   routerName?: string | null; routerSsid?: string | null; routerLocation?: string | null;
   routerLastSeenAt?: string | null;
   settings: { sharingOn: boolean; speedLimitMbps: number; openTime: string; closeTime: string; maxGuests?: number };
-};
-const DEMO_SUMMARY: Summary = {
-  demo: true, hostName: "Demo Host", routerOnline: true, guestsNow: 3,
-  guestIds: ["guest-8f3a", "guest-21bc", "guest-9d04"], earningsTodayInr: 42, earningsMonthInr: 1180,
-  payouts: [
-    { id: "p1", period: "Nov 2026", amountInr: 1045, status: "paid", upiRef: "UPI/DEMO123" },
-    { id: "p2", period: "Oct 2026", amountInr: 890, status: "paid", upiRef: "UPI/DEMO098" },
-  ],
-  revenueSharePct: 50,
-  settings: { sharingOn: true, speedLimitMbps: 30, openTime: "07:00", closeTime: "23:00", maxGuests: 20 },
-  upiId: "demo@okhdfcbank", sessionsMonth: 86, dataSharedBytes: 42 * 1024 ** 3, payoutPendingInr: 0,
-  routerName: "Demo router", routerSsid: "HotspotDe", routerLocation: null, routerLastSeenAt: null,
 };
 
 export default function HostPage() {
@@ -42,9 +30,6 @@ export default function HostPage() {
   const [upiDraft, setUpiDraft] = useState<string | null>(null);
   const [error, setError] = useState(""); const [errorCode, setErrorCode] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false); const [showPassword, setShowPassword] = useState(false);
   const configured = isSupabaseConfigured();
-  // Whether the initial auth check has finished, and whether it found a
-  // session. Demo figures may only be shown once we know the visitor is
-  // logged out — never while auth is still resolving or after login.
   const authRef = useRef<{ resolved: boolean; signedIn: boolean }>({ resolved: false, signedIn: false });
 
   const loadSummary = useCallback(async () => {
@@ -63,12 +48,9 @@ export default function HostPage() {
       } catch { setSummary(null); setError(t.dashboardLoadError); }
       return;
     }
-    if (!supabase) { setSummary(DEMO_SUMMARY); return; }
+    if (!supabase) { setSummary(null); return; }
     if (!session) {
-      // Logged out (once auth has resolved): show the demo dashboard.
-      // Before auth resolves, do nothing — a session may still appear, and
-      // an unauthenticated fetch would 401 and wrongly trigger demo data.
-      if (authRef.current.resolved && !authRef.current.signedIn) setSummary(DEMO_SUMMARY);
+      if (authRef.current.resolved && !authRef.current.signedIn) setSummary(null);
       return;
     }
     try {
@@ -81,11 +63,9 @@ export default function HostPage() {
       setSummary(await res.json());
       setError(""); setErrorCode("");
     } catch {
-      // A logged-in host whose summary fails must not keep seeing demo
-      // figures as if they were real: clear them and show the error.
       const current = (await supabase.auth.getSession()).data.session;
       if (current) { setSummary(null); setError(t.dashboardLoadError); }
-      else if (authRef.current.resolved && !authRef.current.signedIn) setSummary(DEMO_SUMMARY);
+      else if (authRef.current.resolved && !authRef.current.signedIn) setSummary(null);
     }
   }, [t.dashboardLoadError, hostSession]);
 
@@ -97,7 +77,7 @@ export default function HostPage() {
   useEffect(() => {
     if (hostSession) { authRef.current = { resolved: true, signedIn: true }; loadSummary(); }
     const supabase = getSupabase();
-    if (!supabase) { if (!hostSession) setSummary(DEMO_SUMMARY); return; }
+    if (!supabase) { if (!hostSession) setSummary(null); return; }
     supabase.auth.getSession().then(({ data }) => {
       authRef.current = { resolved: true, signedIn: Boolean(data.session) };
       setUserEmail(data.session?.user.email ?? null);
@@ -106,9 +86,7 @@ export default function HostPage() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       authRef.current = { resolved: true, signedIn: Boolean(session) };
       setUserEmail(session?.user.email ?? null);
-      // On login, drop any demo figures immediately instead of leaving
-      // them on screen until (or unless) the real summary arrives.
-      if (session) { setSummary((prev) => (prev?.demo ? null : prev)); setError(""); }
+      if (session) { setSummary(null); setError(""); }
       loadSummary();
     });
     // Live router status via Supabase Realtime on `routers` table (graceful fallback: polling summary).
@@ -203,7 +181,7 @@ export default function HostPage() {
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(hostSession ? { "x-host-token": hostSession.token } : {}) },
         body: JSON.stringify(next) });
       const data = await res.json().catch(() => ({}));
-      setNotice(res.ok ? (data.demo ? t.savedDemo : t.settingsSaved) : (data.error || t.couldNotSave));
+      setNotice(res.ok ? t.settingsSaved : (data.error || t.couldNotSave));
     } catch { setNotice(t.couldNotSaveConn); }
   }
 
@@ -220,17 +198,14 @@ export default function HostPage() {
     } catch { setNotice(t.couldNotSaveConn); }
   }
   const s = summary;
-  const trend = s?.demo
-    ? { values: [18, 26, 22, 34, 28, 42, 38], labels: [t.trend6DaysAgo, t.trend3DaysAgo, t.today], note: t.trendDemoNote }
-    : { values: [Math.max(s?.earningsTodayInr ?? 0, 1), Math.max(s?.earningsMonthInr ?? 0, 1)], labels: [t.today, t.thisMonth], note: t.trendRealNote };
-  const hostName = s?.demo ? t.demoHost : s?.hostName;
+  const trend = { values: [Math.max(s?.earningsTodayInr ?? 0, 1), Math.max(s?.earningsMonthInr ?? 0, 1)], labels: [t.today, t.thisMonth], note: t.trendRealNote };
+  const hostName = s?.hostName;
   const signedIn = Boolean(userEmail || hostSession);
   const identityLabel = userEmail || (hostSession ? `+91 ${hostSession.phone}` : "");
   const inputCls = "mt-1 w-full rounded-2xl bg-appbg px-3.5 py-2.5 outline-none ring-accent/40 focus:ring-2";
   return (
     <div className="space-y-4 pb-4 sm:space-y-5">
-      <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} subtitle={t.heroHostSub} icon={Store} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
-      {(signedIn || !configured) && s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
+      <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} subtitle={t.heroHostSub} icon={Store} />
       {signedIn && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">
           <span className="truncate">{identityLabel}</span>
@@ -292,7 +267,7 @@ export default function HostPage() {
         </Card>
       )}
 
-      {!signedIn && configured ? null : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
+      {!signedIn ? null : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
         <>
           <Reveal><div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
@@ -323,7 +298,6 @@ export default function HostPage() {
           <Card id="earnings">
             <div className="flex items-start justify-between gap-3">
               <div><h2 className="font-bold">{t.earningsTrend}</h2><p className="mt-0.5 text-xs text-ink/50">{trend.note}</p></div>
-              {s.demo && <DemoBadge label={t.demoWord} />}
             </div>
             <div className="mt-4"><BarChart values={trend.values} labels={trend.labels} /></div>
           </Card>
@@ -341,13 +315,12 @@ export default function HostPage() {
               <p className="mt-2.5 text-sm leading-relaxed text-ink/60">
                 {s.routerOnline ? t.alertAllGood : t.alertRouterOffline}
               </p>
-              {s.demo && <p className="mt-2 text-xs text-ink/45">{t.alertDemo}</p>}
             </Card>
           </div>
 
           <Card>
             <h2 className="flex items-center gap-2 font-bold"><MapPin size={18} aria-hidden /> {t.myLocation}</h2>
-            <p className="mt-1 text-sm text-ink/55">{hostName}{s.demo ? ` · ${t.demoLocation}` : ""} · {s.routerOnline ? t.online : t.offline}</p>
+            <p className="mt-1 text-sm text-ink/55">{hostName} · {s.routerOnline ? t.online : t.offline}</p>
             {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
             <div className="mt-4 flex items-center justify-between">
               <span id="sharing-label" className="font-semibold">{t.sharing} {s.settings.sharingOn ? "ON" : "OFF"}</span>
@@ -409,7 +382,7 @@ export default function HostPage() {
           <div className="grid grid-cols-2 gap-3">
             <Card className="!p-4">
               <h2 className="text-sm font-bold">{t.routerStatus}</h2>
-              {s.routerName || s.demo ? (<>
+              {s.routerName ? (<>
                 <p className="mt-2 font-semibold">{s.routerName ?? t.routerWord}</p>
                 <p className="text-xs text-ink/55">{s.routerSsid ?? ""}{s.routerLocation ? ` · ${s.routerLocation}` : ""}</p>
                 <p className={`mt-1 text-sm font-semibold ${s.routerOnline ? "text-leaf-600" : "text-red-500"}`}>
@@ -449,7 +422,7 @@ export default function HostPage() {
             <div className="mb-4 flex items-center gap-3">
               <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><UserRound size={20} /></span>
               <div><h2 className="font-extrabold tracking-tight">{hostName}</h2>
-              <p className="text-xs font-semibold text-leaf-700">{t.kyc}: {s.demo ? t.demoWord : t.verified} · {t.upiPayout}</p></div>
+              <p className="text-xs font-semibold text-leaf-700">{t.kyc}: {t.verified} · {t.upiPayout}</p></div>
             </div>
             <h2 className="sr-only">{t.profile}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">

@@ -35,8 +35,8 @@ type State =
   | { kind: "error" }
   | { kind: "ready"; summary: GuestSummary };
 
-/** Real data for the logged-in guest from the worker; never demo figures.
- *  Logged-out visitors get kind "logged-out" (pages show a labelled sample). */
+/** Real data for the logged-in guest from the worker; never fake figures.
+ *  Logged-out visitors get kind "logged-out". */
 export function useGuestSummary(): { state: State; retry: () => void } {
   const { guestSession } = useRole();
   const [state, setState] = useState<State>({ kind: "loading" });

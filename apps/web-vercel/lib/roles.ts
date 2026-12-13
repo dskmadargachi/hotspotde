@@ -50,7 +50,7 @@ export function guestTokenClaims(token: string): { exp?: number; sessionId?: str
 
 export function makeGuestSession(phone: string, token: string): GuestSession {
   const { exp } = guestTokenClaims(token);
-  // Worker JWTs live 30 min; demo/unknown tokens get the same window.
+  // Worker JWTs live 30 min; unknown tokens get the same window.
   return { phone, token, expiresAt: exp ? exp * 1000 : Date.now() + 30 * 60 * 1000 };
 }
 

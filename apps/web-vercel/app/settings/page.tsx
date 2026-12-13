@@ -2,8 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Settings as SettingsIcon, ShieldCheck, UserRound } from "lucide-react";
-import { Card, DemoBadge, PageHead, PillLink } from "@/components/ui";
-import { DEMO_GUEST as D } from "@/lib/demo";
+import { Card, PageHead, PillLink } from "@/components/ui";
 import { useLang } from "@/components/LanguageProvider";
 import { useRole } from "@/components/RoleProvider";
 import { getSupabase } from "@/lib/supabase";
@@ -26,11 +25,10 @@ export default function SettingsPage() {
   }
   const isStaff = role === "host" || role === "admin";
   const roleLabel = role === "admin" ? t.roleAdmin : role === "host" ? t.roleHost : t.roleGuest;
-  const maskedGuest = guestPhone ? `+91 ${guestPhone.slice(0, 2)}•••••${guestPhone.slice(-3)}` : D.phoneMasked;
+  const maskedGuest = guestPhone ? `+91 ${guestPhone.slice(0, 2)}•••••${guestPhone.slice(-3)}` : "—";
   return (
     <div className="hd-fade-up space-y-5">
-      <PageHead eyebrow="Hotspot De" title={t.navSettings} subtitle={t.heroSettingsSub} icon={SettingsIcon}
-        right={role === "guest" && !guestPhone ? <DemoBadge label={t.demoWord} /> : undefined} />
+      <PageHead eyebrow="Hotspot De" title={t.navSettings} subtitle={t.heroSettingsSub} icon={SettingsIcon} />
 
       {role === null ? (
         <div className="space-y-3" aria-busy="true" aria-label={t.loading}>
@@ -57,7 +55,6 @@ export default function SettingsPage() {
                 </>
               )}
             </dl>
-            {!isStaff && !guestPhone && <p className="mt-3 text-xs text-ink/50">{t.demoAccountNote}</p>}
           </Card></Reveal>
 
           <Reveal delay={60}><Card>

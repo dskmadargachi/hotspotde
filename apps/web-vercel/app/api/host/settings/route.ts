@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid settings", 422);
   const sql = getSql();
-  if (!sql || !supabaseConfigured()) return Response.json({ ok: true, demo: true, settings: parsed.data });
+  if (!sql || !supabaseConfigured()) return Response.json({ ok: true, settings: parsed.data });
   const host = await resolveHost(req);
   if (!host) return jsonError("Unauthorized", 401);
   const { sharingOn, speedLimitMbps, openTime, closeTime, maxGuests, upiId } = parsed.data;

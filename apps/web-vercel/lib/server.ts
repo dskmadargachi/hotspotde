@@ -7,7 +7,7 @@ export function getSql() {
   return _sql;
 }
 /** Verify a Supabase JWT (Authorization: Bearer …). Returns user or null.
- *  If Supabase is unconfigured, returns null and callers decide (demo vs 401).
+ *  If Supabase is unconfigured, returns null and callers decide (fallback vs 401).
  *  The anon key is tried first: it is the same key the browser logged in
  *  with, so it is known-good, whereas a stale/placeholder
  *  SUPABASE_SERVICE_ROLE_KEY in the environment must not break auth. The
@@ -54,7 +54,7 @@ export async function resolveHost(req: Request) {
   return null;
 }
 /** True when the request carries any host credential (even if the host
- *  row lookup then fails) — used to avoid demo fallbacks for signed-in
+ *  row lookup then fails) — used to avoid fake fallbacks for signed-in
  *  hosts. */
 export async function hasHostCredential(req: Request): Promise<boolean> {
   if (verifyHostSession(req)) return true;

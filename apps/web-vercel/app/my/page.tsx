@@ -1,9 +1,8 @@
 "use client";
 import { Gauge, MapPin, Timer, Wifi } from "lucide-react";
 import RoleGate from "@/components/RoleGate";
-import { Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, PillLink, ProgressRing, StatTile } from "@/components/ui";
+import { Card, DarkCard, Eyebrow, PageHead, PillButton, PillLink, ProgressRing, StatTile } from "@/components/ui";
 import { Skeleton } from "@/components/motion";
-import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
 import { useRole } from "@/components/RoleProvider";
 import { fmt, type Dict } from "@/lib/i18n";
@@ -23,12 +22,10 @@ export default function MyWifiPage() {
   const { t } = useLang();
   const { guestSession } = useRole();
   const { state, retry } = useGuestSummary();
-  const p = D.currentPack;
   const loggedIn = !!guestSession;
   return (
     <div className="hd-fade-up space-y-5">
-      <PageHead eyebrow={t.welcomeEyebrow} title={t.navMy} subtitle={t.heroMySub} icon={Wifi}
-        right={loggedIn ? undefined : <DemoBadge label={t.demoWord} />} />
+      <PageHead eyebrow={t.welcomeEyebrow} title={t.navMy} subtitle={t.heroMySub} icon={Wifi} />
       <RoleGate>
 
       {loggedIn ? (
@@ -127,42 +124,7 @@ export default function MyWifiPage() {
               ))}
             </ol>
             <PillLink href="/packs" className="mt-4">{t.buyPackCta}</PillLink>
-            <p className="mt-3 text-xs text-ink/50">{t.sampleBelow}</p>
           </Card>
-
-          <DarkCard>
-            <div className="flex items-start justify-between">
-              <Eyebrow dark>{t.currentPack}</Eyebrow>
-              <DemoBadge label={t.demoWord} />
-            </div>
-            <h2 className="mt-2 text-xl font-bold tracking-tight">{t.demoPackDay}</h2>
-            <div className="mt-4 flex items-center gap-5">
-              <ProgressRing pct={p.ringPct} label={t.timeLeftShort} sub={t.dataLeft} />
-              <div className="min-w-0 flex-1">
-                <Eyebrow dark>{t.dataUsed}</Eyebrow>
-                <p className="mt-1 text-2xl font-bold tracking-tight">{p.dataUsed}</p>
-                <p className="text-xs text-white/50">{fmt(t.ofTotal, { total: p.dataTotal })}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={p.dataPct} aria-valuemin={0} aria-valuemax={100} aria-label={t.dataUsed}>
-                  <div className="hd-progress-anim h-full rounded-full bg-accent" style={{ width: `${p.dataPct}%` }} />
-                </div>
-              </div>
-            </div>
-            <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-sm">
-              <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/45"><Gauge size={12} aria-hidden /> {t.speed}</dt><dd className="mt-1 font-semibold">{p.speed}</dd></div>
-              <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/45"><MapPin size={12} aria-hidden /> {t.location}</dt><dd className="mt-1 font-semibold">{t.demoHostShop}</dd></div>
-              <div><dt className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-white/45"><Timer size={12} aria-hidden /> {t.ends}</dt><dd className="mt-1 font-semibold">{t.endsTomorrow}</dd></div>
-            </dl>
-          </DarkCard>
-
-          <Reveal><section aria-label={t.last30Days}>
-            <h2 className="mb-3 text-sm font-bold">{t.last30Days} <span className="font-medium text-ink/45">({t.demoWord})</span></h2>
-            <div className="grid grid-cols-2 gap-3">
-              <StatTile label={t.sessions} value={D.last30.sessions} />
-              <StatTile label={t.data} value={D.last30.data} />
-              <StatTile label={t.minutesWord} value={D.last30.minutes} />
-              <StatTile label={t.spent} value={D.last30.spent} />
-            </div>
-          </section></Reveal>
         </>
       )}
       </RoleGate>

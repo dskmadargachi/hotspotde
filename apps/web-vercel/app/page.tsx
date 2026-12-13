@@ -71,7 +71,7 @@ export default function Home() {
                   <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-coal"><ArrowRight size={17} strokeWidth={2.4} /></span>
                 </span>
               </Link>
-              <Link href="/host/signup" className="hd-tap block rounded-3xl bg-white p-4 shadow-soft ring-1 ring-black/5 transition hover:-translate-y-0.5">
+              <Link href="/host" className="hd-tap block rounded-3xl bg-white p-4 shadow-soft ring-1 ring-black/5 transition hover:-translate-y-0.5">
                 <span className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-3"><span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><Store size={20} /></span>
                   <span><span className="block text-base font-extrabold">{t.shareWifiCta}</span>
@@ -216,7 +216,7 @@ export default function Home() {
             <PillLink href="/host" light>{t.goDashboard}</PillLink>
           ) : (<>
             <PillLink href={guestPhone ? "/my" : "/login"} light>{guestPhone ? t.navMy : t.needWifiCta}</PillLink>
-            <PillLink href="/host/signup" className="!bg-transparent !text-white ring-1 ring-white/35">{t.shareWifiCta}</PillLink>
+            <PillLink href="/host" className="!bg-transparent !text-white ring-1 ring-white/35">{t.shareWifiCta}</PillLink>
           </>)}
         </div>
       </DarkCard></Reveal>

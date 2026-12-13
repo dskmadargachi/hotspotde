@@ -15,9 +15,6 @@ export function DarkCard({ children, className = "" }: { children: ReactNode; cl
   return <section className={`hd-card-hover rounded-3xl bg-coal p-5 text-white shadow-card ${className}`}>{children}</section>;
 }
 
-export function DemoBadge({ label = "Demo" }: { label?: string }) {
-  return <span className="hd-pop inline-flex items-center rounded-full bg-marigold-400/25 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-marigold-500">{label}</span>;
-}
 
 const pillCls = "group hd-tap flex w-full items-center justify-between gap-3 rounded-full bg-coal py-2 pl-5 pr-2 text-left text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50";
 function ArrowCircle({ light = false }: { light?: boolean }) {
@@ -116,7 +113,7 @@ export function BarChart({ values, labels, highlightLast = true, dark = false }:
 
 /** Simple page header, same on every inner page (reference style):
  *  small grey eyebrow, big bold black title on the left, optional
- *  grey subtitle, optional right slot (e.g. demo badge). The language
+ *  grey subtitle, optional right slot. The language
  *  pill lives once in the site header — never duplicated here. */
 export function PageHead({ eyebrow, title, subtitle, right }:
   { eyebrow: string; title: string; subtitle?: string; icon?: LucideIcon; right?: ReactNode }) {

@@ -6,7 +6,7 @@ export const runtime = "nodejs"; export const dynamic = "force-dynamic";
  *  the admin sees in the panel. One pending request at a time. */
 export async function POST(req: Request) {
   const sql = getSql();
-  if (!sql || !supabaseConfigured()) return Response.json({ ok: true, demo: true });
+  if (!sql || !supabaseConfigured()) return Response.json({ ok: true });
   try {
     await ensurePlatformSchema(sql);
     const host = await resolveHost(req);

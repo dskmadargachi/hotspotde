@@ -1,14 +1,10 @@
 import { getSql, resolveHost, hasHostCredential, supabaseConfigured, jsonError } from "@/lib/server";
 import { ensurePlatformSchema } from "@/lib/platform";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
-const DEMO = { demo: true, hostName: "Demo Host", routerOnline: true, guestsNow: 3,
-  guestIds: ["guest-8f3a","guest-21bc","guest-9d04"], earningsTodayInr: 42, earningsMonthInr: 1180,
-  payouts: [{ id:"p1", period:"Nov 2026", amountInr:1045, status:"paid", upiRef:"UPI/DEMO123" }],
-  settings: { sharingOn:true, speedLimitMbps:10, openTime:"07:00", closeTime:"23:00" } };
 
 export async function GET(req: Request) {
   const sql = getSql();
-  if (!sql || !supabaseConfigured()) return Response.json(DEMO); // clearly-marked demo fallback
+  if (!sql || !supabaseConfigured()) return jsonError("Host dashboard is not set up yet", 503, "not_configured");
   try {
     await ensurePlatformSchema(sql);
     const host = await resolveHost(req);
@@ -41,7 +37,7 @@ export async function GET(req: Request) {
     const shareMonthPaise = Number((earn[0] as Record<string,unknown>)?.month ?? 0);
     const hours = (host.operating_hours ?? {}) as Record<string, unknown>;
     return Response.json({
-      demo: false, hostName: host.full_name ?? host.email ?? "Host",
+      hostName: host.full_name ?? host.email ?? "Host",
       revenueSharePct: Number(host.revenue_share_pct ?? 50),
       upiId: host.upi_id ? String(host.upi_id) : "",
       accountStatus: String(host.account_status ?? "approved"),
