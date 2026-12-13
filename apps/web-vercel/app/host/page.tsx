@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import HostAssistant from "@/components/HostAssistant";
-import { Bell, Eye, EyeOff, LogOut, MapPin, Store, UserRound, Users, Wallet } from "lucide-react";
+import { Bell, Download, Eye, EyeOff, LogOut, MapPin, Printer, QrCode, Store, UserRound, Users, Wallet } from "lucide-react";
 import { Banner, BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { CountUp, Reveal, Skeleton } from "@/components/motion";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -12,8 +12,11 @@ type Summary = {
   demo?: boolean; hostName: string; routerOnline: boolean; routerId?: string;
   guestsNow: number; guestIds: string[]; earningsTodayInr: number; earningsMonthInr: number;
   payouts: { id: string; period: string; amountInr: number; status: string; upiRef?: string }[];
-  revenueSharePct?: number;
-  settings: { sharingOn: boolean; speedLimitMbps: number; openTime: string; closeTime: string };
+  revenueSharePct?: number; upiId?: string; accountStatus?: string;
+  sessionsMonth?: number; dataSharedBytes?: number; payoutPendingInr?: number;
+  routerName?: string | null; routerSsid?: string | null; routerLocation?: string | null;
+  routerLastSeenAt?: string | null;
+  settings: { sharingOn: boolean; speedLimitMbps: number; openTime: string; closeTime: string; maxGuests?: number };
 };
 const DEMO_SUMMARY: Summary = {
   demo: true, hostName: "Demo Host", routerOnline: true, guestsNow: 3,
@@ -23,7 +26,9 @@ const DEMO_SUMMARY: Summary = {
     { id: "p2", period: "Oct 2026", amountInr: 890, status: "paid", upiRef: "UPI/DEMO098" },
   ],
   revenueSharePct: 50,
-  settings: { sharingOn: true, speedLimitMbps: 30, openTime: "07:00", closeTime: "23:00" },
+  settings: { sharingOn: true, speedLimitMbps: 30, openTime: "07:00", closeTime: "23:00", maxGuests: 20 },
+  upiId: "demo@okhdfcbank", sessionsMonth: 86, dataSharedBytes: 42 * 1024 ** 3, payoutPendingInr: 0,
+  routerName: "Demo router", routerSsid: "HotspotDe", routerLocation: null, routerLastSeenAt: null,
 };
 
 export default function HostPage() {
@@ -31,6 +36,7 @@ export default function HostPage() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [upiDraft, setUpiDraft] = useState<string | null>(null);
   const [error, setError] = useState(""); const [errorCode, setErrorCode] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false); const [showPassword, setShowPassword] = useState(false);
   const configured = isSupabaseConfigured();
   // Whether the initial auth check has finished, and whether it found a
@@ -123,7 +129,7 @@ export default function HostPage() {
     if (error) setError(t.resetLinkFailed);
     else setNotice(t.resetLinkSent);
   }
-  async function saveSettings(next: Summary["settings"]) {
+  async function saveSettings(next: Summary["settings"] & { upiId?: string }) {
     setSummary((s) => (s ? { ...s, settings: next } : s)); setNotice("");
     try {
       const supabase = getSupabase();
@@ -136,6 +142,18 @@ export default function HostPage() {
     } catch { setNotice(t.couldNotSaveConn); }
   }
 
+  async function requestPayout() {
+    setNotice("");
+    try {
+      const supabase = getSupabase();
+      const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
+      const res = await fetch("/api/host/payout-request", { method: "POST",
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { setNotice(t.payoutRequested); loadSummary(); }
+      else setNotice(data.error || t.couldNotSave);
+    } catch { setNotice(t.couldNotSaveConn); }
+  }
   const s = summary;
   const trend = s?.demo
     ? { values: [18, 26, 22, 34, 28, 42, 38], labels: [t.trend6DaysAgo, t.trend3DaysAgo, t.today], note: t.trendDemoNote }
@@ -155,6 +173,7 @@ export default function HostPage() {
         </p>
       )}
 
+      {s?.accountStatus === "suspended" && <Banner>{t.accountSuspended}</Banner>}
       {userEmail && error && <Banner key={error}>{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</Banner>}
 
       {!userEmail && (
@@ -259,7 +278,7 @@ export default function HostPage() {
               </button>
             </div>
             <label htmlFor="speed" className="mt-5 block text-sm font-semibold">{fmt(t.guestSpeedLimit, { mbps: s.settings.speedLimitMbps })}</label>
-            <input id="speed" type="range" min={1} max={50} step={1} value={s.settings.speedLimitMbps}
+            <input id="speed" type="range" min={1} max={30} step={1} value={s.settings.speedLimitMbps}
               onChange={(e) => setSummary({ ...s, settings: { ...s.settings, speedLimitMbps: Number(e.target.value) } })}
               onPointerUp={(e) => saveSettings({ ...s.settings, speedLimitMbps: Number((e.target as HTMLInputElement).value) })}
               onKeyUp={(e) => saveSettings({ ...s.settings, speedLimitMbps: Number((e.target as HTMLInputElement).value) })}
@@ -270,11 +289,31 @@ export default function HostPage() {
               <div><label htmlFor="close" className="text-sm font-semibold">{t.closesAt}</label>
                 <input id="close" type="time" value={s.settings.closeTime} onChange={(e) => { if (e.target.value) saveSettings({ ...s.settings, closeTime: e.target.value }); }} className={inputCls} /></div>
             </div>
+            <label htmlFor="maxguests" className="mt-4 block text-sm font-semibold">{t.maxGuests}: {s.settings.maxGuests ?? 20}</label>
+            <input id="maxguests" type="range" min={1} max={50} step={1} value={s.settings.maxGuests ?? 20}
+              onChange={(e) => setSummary({ ...s, settings: { ...s.settings, maxGuests: Number(e.target.value) } })}
+              onPointerUp={(e) => saveSettings({ ...s.settings, maxGuests: Number((e.target as HTMLInputElement).value) })}
+              onKeyUp={(e) => saveSettings({ ...s.settings, maxGuests: Number((e.target as HTMLInputElement).value) })}
+              className="mt-2 w-full" />
+            <label htmlFor="upi" className="mt-4 block text-sm font-semibold">{t.upiIdLabel}</label>
+            <div className="mt-1.5 flex gap-2">
+              <input id="upi" type="text" autoComplete="off" placeholder="yourname@okhdfcbank"
+                value={upiDraft ?? s.upiId ?? ""} onChange={(e) => setUpiDraft(e.target.value)} className={`${inputCls} !mt-0 flex-1`} />
+              <button type="button" className="shrink-0 rounded-full bg-coal px-4 text-sm font-semibold text-white"
+                onClick={() => saveSettings({ ...s.settings, upiId: (upiDraft ?? s.upiId ?? "").trim() } as Summary["settings"])}>
+                {t.saveUpi}
+              </button>
+            </div>
             <p className="mt-3 text-xs text-ink/50">{t.routerApplyNote}</p>
           </Card>
 
           <Card>
             <h2 className="flex items-center gap-2 font-bold"><Wallet size={18} aria-hidden /> {t.payoutHistory}</h2>
+            {(s.payoutPendingInr ?? 0) > 0 && <p className="mt-1 text-sm font-semibold text-marigold-500">{fmt(t.payoutPendingNote, { amount: (s.payoutPendingInr ?? 0).toLocaleString("en-IN") })}</p>}
+            <button type="button" onClick={requestPayout}
+              className="hd-tap mt-3 w-full rounded-full bg-coal py-3 text-sm font-semibold text-white hover:bg-black">
+              {t.requestPayout}
+            </button>
             <ul className="mt-1 divide-y divide-appbg">
               {s.payouts.length === 0 && <li className="py-3 text-sm text-ink/55">{t.noPayouts}</li>}
               {s.payouts.map((p) => (
@@ -285,6 +324,45 @@ export default function HostPage() {
                 </li>
               ))}
             </ul>
+          </Card>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Card className="!p-4">
+              <h2 className="text-sm font-bold">{t.routerStatus}</h2>
+              {s.routerName || s.demo ? (<>
+                <p className="mt-2 font-semibold">{s.routerName ?? t.routerWord}</p>
+                <p className="text-xs text-ink/55">{s.routerSsid ?? ""}{s.routerLocation ? ` · ${s.routerLocation}` : ""}</p>
+                <p className={`mt-1 text-sm font-semibold ${s.routerOnline ? "text-leaf-600" : "text-red-500"}`}>
+                  {s.routerOnline ? t.online : t.offline} · {s.guestsNow} {t.guestsNowSub}</p>
+                {s.routerLastSeenAt && <p className="text-xs text-ink/50">{t.lastSeen}: {new Date(s.routerLastSeenAt).toLocaleString()}</p>}
+              </>) : <p className="mt-2 text-sm text-ink/55">{t.noRouterYet}</p>}
+            </Card>
+            <Card className="!p-4">
+              <h2 className="text-sm font-bold">{t.dataShared}</h2>
+              <p className="mt-2 text-xl font-bold">{((s.dataSharedBytes ?? 0) / 1024 ** 3).toFixed(1)} GB</p>
+              <p className="mt-1 text-xs text-ink/55">{t.sessionsThisMonth}: {s.sessionsMonth ?? 0}</p>
+            </Card>
+          </div>
+
+          <Card className="text-center">
+            <h2 className="flex items-center justify-center gap-2 font-bold"><QrCode size={18} aria-hidden /> {t.shopQr}</h2>
+            <p className="mt-1 text-sm text-ink/55">{t.shopQrNote}</p>
+            {/* QR of the public portal login URL only — no personal data. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img alt="Hotspot De QR code" width={220} height={220} className="mx-auto mt-4 rounded-2xl bg-white p-2 shadow-soft"
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=8&data=${encodeURIComponent("https://hotspotde.vercel.app/login")}`} />
+            <p className="mt-2 text-xs font-semibold text-ink/60">hotspotde.vercel.app/login</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <a className="hd-tap flex items-center gap-1.5 rounded-full bg-coal px-4 py-2.5 text-sm font-semibold text-white"
+                href={`https://api.qrserver.com/v1/create-qr-code/?size=880x880&margin=16&data=${encodeURIComponent("https://hotspotde.vercel.app/login")}`}
+                download="hotspotde-qr.png" target="_blank" rel="noreferrer">
+                <Download size={15} aria-hidden /> {t.downloadQr}
+              </a>
+              <button type="button" onClick={() => window.print()}
+                className="hd-tap flex items-center gap-1.5 rounded-full bg-ink/5 px-4 py-2.5 text-sm font-semibold">
+                <Printer size={15} aria-hidden /> {t.printPoster}
+              </button>
+            </div>
           </Card>
 
           <Card>

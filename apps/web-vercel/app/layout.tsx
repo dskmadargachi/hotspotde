@@ -6,6 +6,7 @@ import BottomNav from "@/components/BottomNav";
 import Header, { Footer } from "@/components/Header";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { RoleProvider } from "@/components/RoleProvider";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 export const metadata: Metadata = {
   title: "Hotspot De — Community Wi-Fi",
   description: "Affordable community Wi-Fi by your neighbours. ₹5/hour, ₹10/day. Login with WhatsApp OTP.",
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en"><body className="min-h-dvh font-sans antialiased"><LanguageProvider><RoleProvider><RecoveryRedirect />
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4">
-        <Header />
+        <Header /><AnnouncementBanner />
         <main className="flex-1 pb-[calc(9rem+env(safe-area-inset-bottom))]">{children}</main>
         <Footer />
       </div>

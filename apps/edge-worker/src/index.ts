@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { sha256Hex, signGuestJwt, verifyGuestJwt } from "./crypto";
-import { guestSessions, insertGuestSession } from "./db";
+import { guestSessions, insertGuestSession, isGuestBlocked, routerConfig } from "./db";
 import { writeComplianceLog } from "./logging";
 import {
   computeRhid, decryptFas, drainQueue, gatewayOf, getSession, parseAuthmonGateway,
@@ -125,6 +125,28 @@ app.post("/nds/auth", async (c) => {
   return c.text(lines.length ? lines.join("\n") + "\n" : "", 200);
 });
 
+// --- Router config check-in (DNS filtering + settings auto-apply) ---
+// Router polls this (e.g. every minute); when `version` changes it applies
+// the new DNS/host config. Auth: same shared secret as authmon when set.
+app.get("/api/router/config", async (c) => {
+  if (c.env.AUTHMON_SECRET) {
+    if ((c.req.header("x-authmon-secret") ?? "") !== c.env.AUTHMON_SECRET)
+      return c.json({ error: "unauthorized" }, 401);
+  }
+  const gateway = c.req.query("gateway") ?? "";
+  if (!gateway) return c.json({ error: "gateway_required" }, 400);
+  const appliedRaw = Number(c.req.query("appliedVersion"));
+  const applied = Number.isFinite(appliedRaw) && appliedRaw > 0 ? appliedRaw : null;
+  try {
+    const cfg = await routerConfig(c.env, gateway, applied);
+    if (!cfg) return c.json({ error: "server_misconfigured" }, 503);
+    return c.json({ ok: true, ...cfg });
+  } catch (err) {
+    console.error("router config failed", err);
+    return c.json({ error: "db_error" }, 502);
+  }
+});
+
 // --- OTP request ---
 app.post("/api/otp/request", async (c) => {
   const body = await c.req.json().catch(() => null) as { phone?: unknown; sessionId?: unknown } | null;
@@ -166,6 +188,9 @@ app.post("/api/otp/verify", async (c) => {
   }
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : undefined;
   const phoneHash = await sha256Hex(phone);
+  if (await isGuestBlocked(c.env, phoneHash).catch(() => false)) {
+    return c.json({ error: "guest_blocked", message: "This number cannot use Hotspot De. Contact support." }, 403);
+  }
   if (sessionId) {
     const session = await getSession(c.env, sessionId);
     if (session && session.status === "pending") {
@@ -184,6 +209,9 @@ app.post("/nds/approve", async (c) => {
   const claims = await verifyGuestJwt(c.env.GUEST_JWT_SECRET, token);
   if (!claims) return c.json({ error: "unauthorized" }, 401);
 
+  if (await isGuestBlocked(c.env, claims.sub).catch(() => false)) {
+    return c.json({ error: "guest_blocked", message: "This number cannot use Hotspot De." }, 403);
+  }
   const body = await c.req.json().catch(() => null) as
     { sessionId?: unknown; packId?: unknown; paymentRef?: unknown } | null;
   const sessionId = typeof body?.sessionId === "string" ? body.sessionId : "";

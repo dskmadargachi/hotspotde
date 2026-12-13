@@ -192,3 +192,86 @@ export async function guestSessions(env: Env, phoneHash: string): Promise<GuestS
     LIMIT 50`) as GuestSessionRow[];
   return rows;
 }
+
+let platformSchemaReady: Promise<void> | null = null;
+/** Platform config tables (admin powers). Mirrors lib/platform.ts in the
+ *  portal and database/migrations/2026-12-13-admin-host-powers.sql. */
+export function ensurePlatformSchema(env: Env): Promise<void> {
+  const sql = getSql(env);
+  if (!sql) return Promise.resolve();
+  platformSchemaReady ??= (async () => {
+    await sql`CREATE TABLE IF NOT EXISTS platform_config (
+      id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL DEFAULT 1,
+      dns JSONB NOT NULL DEFAULT '{}'::jsonb, settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`INSERT INTO platform_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
+    await sql`CREATE TABLE IF NOT EXISTS router_commands (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      router_id UUID NOT NULL REFERENCES routers(id) ON DELETE CASCADE,
+      command TEXT NOT NULL CHECK (command IN ('restart','config_refresh')),
+      status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','delivered','done','failed')),
+      created_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), delivered_at TIMESTAMPTZ)`;
+    await sql`CREATE TABLE IF NOT EXISTS blocked_guests (
+      phone_hash TEXT PRIMARY KEY, reason TEXT, blocked_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+    await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS account_status TEXT NOT NULL DEFAULT 'approved'`;
+    await sql`ALTER TABLE hosts ADD COLUMN IF NOT EXISTS max_guests INTEGER NOT NULL DEFAULT 20`;
+    await sql`ALTER TABLE routers ADD COLUMN IF NOT EXISTS config_version INTEGER`;
+    await sql`ALTER TABLE routers ADD COLUMN IF NOT EXISTS config_applied_at TIMESTAMPTZ`;
+  })().catch((err) => { platformSchemaReady = null; throw err; });
+  return platformSchemaReady;
+}
+
+export async function isGuestBlocked(env: Env, phoneHash: string): Promise<boolean> {
+  const sql = getSql(env);
+  if (!sql) return false;
+  await ensurePlatformSchema(env);
+  const rows = await sql`SELECT 1 FROM blocked_guests WHERE phone_hash = ${phoneHash} LIMIT 1`;
+  return rows.length > 0;
+}
+
+/** Router check-in: returns versioned config (DNS filtering + global +
+ *  host settings) and any queued commands; records last-seen + the config
+ *  version the router reports as applied. This poll/version mechanism is
+ *  how admin changes "auto-push" to routers at setup. */
+export async function routerConfig(env: Env, gateway: string, appliedVersion: number | null) {
+  const sql = getSql(env);
+  if (!sql) return null;
+  await ensurePlatformSchema(env);
+  const cfg = await sql`SELECT version, dns, settings, updated_at FROM platform_config WHERE id = 1`;
+  const routers = (await sql`
+    SELECT r.id::text AS id, r.name, r.ssid, h.sharing_enabled, h.speed_limit_kbps,
+           h.max_guests, h.operating_hours, h.account_status
+    FROM routers r LEFT JOIN hosts h ON h.id = r.host_id
+    WHERE r.gateway_id = ${gateway} LIMIT 1`) as Record<string, unknown>[];
+  const router = routers[0] ?? null;
+  let commands: { id: string; command: string }[] = [];
+  if (router) {
+    await sql`UPDATE routers SET status = 'online', last_seen_at = now(),
+      config_version = COALESCE(${appliedVersion}, config_version),
+      config_applied_at = CASE WHEN ${appliedVersion} IS NULL THEN config_applied_at ELSE now() END
+      WHERE id = ${router.id}::uuid`;
+    commands = (await sql`
+      UPDATE router_commands SET status = 'delivered', delivered_at = now()
+      WHERE router_id = ${router.id}::uuid AND status = 'queued'
+      RETURNING id::text AS id, command`) as { id: string; command: string }[];
+  }
+  const c = (cfg[0] ?? {}) as Record<string, unknown>;
+  return {
+    version: Number(c.version ?? 1),
+    dns: { malware: true, adult: true, gambling: true, social: false, customBlock: [], allow: [],
+           ...((c.dns ?? {}) as Record<string, unknown>) },
+    settings: { defaultSharePct: 50, defaultSpeedMbps: 30, trialMinutes: 10,
+                maintenance: false, announcement: "",
+                ...((c.settings ?? {}) as Record<string, unknown>) },
+    updatedAt: c.updated_at ?? null,
+    router: router ? {
+      id: router.id, name: router.name, ssid: router.ssid,
+      sharingEnabled: Boolean(router.sharing_enabled) && router.account_status !== "suspended",
+      speedLimitKbps: Number(router.speed_limit_kbps ?? 30720),
+      maxGuests: Number(router.max_guests ?? 20),
+      operatingHours: router.operating_hours ?? null,
+    } : null,
+    commands,
+  };
+}

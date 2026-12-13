@@ -18,16 +18,16 @@ type Stats = {
 type Host = {
   id: string; name: string | null; email: string | null; phone: string | null;
   upiId: string | null; revenueSharePct: number; sharingEnabled: boolean;
-  kycStatus: string | null; createdAt: string | null;
+  kycStatus: string | null; accountStatus: string; maxGuests: number; createdAt: string | null;
 };
 type RouterRow = {
   id: string; name: string | null; gatewayId: string | null; ssid: string | null;
   location: string | null; status: string | null; lastSeenAt: string | null;
-  firmware: string | null; hostName: string | null;
+  firmware: string | null; hostName: string | null; configVersion: number | null; configAppliedAt: string | null;
 };
 type Session = {
   id: string; guestRef: string; packId: string | null; amountPaise: number;
-  hostSharePaise: number; status: string | null; startedAt: string | null;
+  hostSharePaise: number; status: string | null; abuseFlagged: boolean; startedAt: string | null;
   expiresAt: string | null; createdAt: string | null; hostName: string | null;
 };
 type Payout = {
@@ -35,9 +35,15 @@ type Payout = {
   grossPaise: number; hostSharePaise: number; upiId: string | null;
   upiRef: string | null; status: string | null; hostName: string | null;
 };
+type Dns = { malware: boolean; adult: boolean; gambling: boolean; social: boolean; customBlock: string[]; allow: string[] };
+type Global = { defaultSharePct: number; defaultSpeedMbps: number; trialMinutes: number; maintenance: boolean; announcement: string };
 type Overview = {
   adminEmail: string; stats: Stats; hosts: Host[]; routers: RouterRow[];
   sessions: Session[]; payouts: Payout[];
+  config: { version: number; dns: Dns; settings: Global; updatedBy: string | null; updatedAt: string | null };
+  audit: { adminEmail: string | null; action: string | null; target: string | null; createdAt: string | null }[];
+  blocked: { guestRef: string; reason: string | null; blockedBy: string | null; createdAt: string | null }[];
+  commands: { id: string; command: string | null; status: string | null; routerName: string | null; createdAt: string | null }[];
 };
 
 const inr = (paise: number) =>
@@ -74,6 +80,10 @@ export default function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [shareDraft, setShareDraft] = useState<Record<string, string>>({});
   const [upiRefDraft, setUpiRefDraft] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState<"overview" | "dns" | "settings" | "audit">("overview");
+  const [hostSearch, setHostSearch] = useState("");
+  const [dnsDraft, setDnsDraft] = useState<Dns | null>(null);
+  const [globalDraft, setGlobalDraft] = useState<Global | null>(null);
 
   const token = useCallback(async () => {
     const supabase = getSupabase();
@@ -89,7 +99,8 @@ export default function AdminPage() {
       if (res.status === 401) { setState("signed-out"); return; }
       if (res.status === 403) { setState("denied"); return; }
       if (!res.ok) { setState("error"); return; }
-      setData((await res.json()) as Overview);
+      const ov = (await res.json()) as Overview;
+      setData(ov); setDnsDraft(ov.config.dns); setGlobalDraft(ov.config.settings);
       setState("ready");
     } catch { setState("error"); }
   }, [token]);
@@ -191,6 +202,106 @@ export default function AdminPage() {
         <ShieldCheck size={14} className="text-accent" aria-hidden /> Signed in as {data.adminEmail}
       </p>
       {notice && <Banner tone="success" className="!rounded-2xl !px-4 !py-2.5">{notice}</Banner>}
+      <div className="flex gap-1.5 rounded-full bg-white p-1.5 shadow-soft" role="tablist" aria-label="Admin sections">
+        {([["overview", "Overview"], ["dns", "DNS filter"], ["settings", "Settings"], ["audit", "Audit log"]] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`flex-1 rounded-full px-2 py-2 text-[13px] font-semibold transition ${tab === key ? "bg-coal text-white" : "text-ink/60 hover:bg-ink/5"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "dns" && dnsDraft && (
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">DNS filtering</h2>
+          <p className="mt-1 text-sm text-ink/55">
+            Config version {data.config.version}
+            {data.config.updatedAt ? ` · updated ${fmtDateTime(data.config.updatedAt)}` : ""}
+            {data.config.updatedBy ? ` by ${data.config.updatedBy}` : ""}.
+            Routers apply this automatically on their next check-in
+            {data.routers.length === 0 ? " — no router registered yet, so nothing to push to until router setup." : "."}
+          </p>
+          <div className="mt-4 space-y-3">
+            {([["malware", "Malware & phishing"], ["adult", "Adult sites"], ["gambling", "Gambling"], ["social", "Social media (optional)"]] as const).map(([key, label]) => (
+              <div key={key} className="flex items-center justify-between">
+                <span className="font-semibold">{label}</span>
+                <button type="button" role="switch" aria-checked={dnsDraft[key]} aria-label={label}
+                  onClick={() => setDnsDraft({ ...dnsDraft, [key]: !dnsDraft[key] })}
+                  className={`relative h-7 w-12 rounded-full transition ${dnsDraft[key] ? "bg-accent" : "bg-ink/15"}`}>
+                  <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${dnsDraft[key] ? "left-6" : "left-1"}`} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <label className="mt-5 block text-sm font-semibold" htmlFor="dns-block">Custom blocklist (one domain per line)</label>
+          <textarea id="dns-block" rows={4} className="mt-1.5 w-full rounded-2xl bg-ink/5 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-coal/20"
+            value={dnsDraft.customBlock.join("\n")}
+            onChange={(e) => setDnsDraft({ ...dnsDraft, customBlock: e.target.value.split("\n") })} />
+          <label className="mt-4 block text-sm font-semibold" htmlFor="dns-allow">Allowlist (never blocked, one per line)</label>
+          <textarea id="dns-allow" rows={3} className="mt-1.5 w-full rounded-2xl bg-ink/5 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-coal/20"
+            value={dnsDraft.allow.join("\n")}
+            onChange={(e) => setDnsDraft({ ...dnsDraft, allow: e.target.value.split("\n") })} />
+          <button type="button" className={`${smallBtnCls} mt-4 !px-5 !py-2.5 !text-sm`} disabled={busy === "dns"}
+            onClick={() => act("dns", { action: "save_dns", dns: dnsDraft }, "DNS config saved. Routers apply it on next check-in.")}>
+            Save DNS config
+          </button>
+          <p className="mt-3 text-xs text-ink/50">
+            Applied on routers: {data.routers.length === 0 ? "no routers yet" :
+              data.routers.map((r) => `${r.name ?? "router"}: v${r.configVersion ?? "—"}`).join(" · ")}
+          </p>
+        </Card>
+      )}
+      {tab === "settings" && globalDraft && (
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">Global settings</h2>
+          <p className="mt-1 text-sm text-ink/55">Defaults for new hosts and the portal. Config version {data.config.version}.</p>
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            <label className="text-sm font-semibold">Host share %
+              <input type="number" min={0} max={100} className={`${inputCls} mt-1.5 !w-full`}
+                value={globalDraft.defaultSharePct}
+                onChange={(e) => setGlobalDraft({ ...globalDraft, defaultSharePct: Number(e.target.value) })} /></label>
+            <label className="text-sm font-semibold">Speed Mbps
+              <input type="number" min={1} max={100} className={`${inputCls} mt-1.5 !w-full`}
+                value={globalDraft.defaultSpeedMbps}
+                onChange={(e) => setGlobalDraft({ ...globalDraft, defaultSpeedMbps: Number(e.target.value) })} /></label>
+            <label className="text-sm font-semibold">Trial minutes
+              <input type="number" min={1} max={120} className={`${inputCls} mt-1.5 !w-full`}
+                value={globalDraft.trialMinutes}
+                onChange={(e) => setGlobalDraft({ ...globalDraft, trialMinutes: Number(e.target.value) })} /></label>
+          </div>
+          <div className="mt-5 flex items-center justify-between">
+            <span className="font-semibold">Maintenance mode</span>
+            <button type="button" role="switch" aria-checked={globalDraft.maintenance} aria-label="Maintenance mode"
+              onClick={() => setGlobalDraft({ ...globalDraft, maintenance: !globalDraft.maintenance })}
+              className={`relative h-7 w-12 rounded-full transition ${globalDraft.maintenance ? "bg-amber-500" : "bg-ink/15"}`}>
+              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${globalDraft.maintenance ? "left-6" : "left-1"}`} />
+            </button>
+          </div>
+          <label className="mt-4 block text-sm font-semibold" htmlFor="announce">Announcement banner (shown on portal)</label>
+          <input id="announce" type="text" maxLength={200} placeholder="e.g. New packs are live"
+            className="mt-1.5 w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-coal/20"
+            value={globalDraft.announcement}
+            onChange={(e) => setGlobalDraft({ ...globalDraft, announcement: e.target.value })} />
+          <button type="button" className={`${smallBtnCls} mt-4 !px-5 !py-2.5 !text-sm`} disabled={busy === "global"}
+            onClick={() => act("global", { action: "save_global", settings: globalDraft }, "Global settings saved.")}>
+            Save settings
+          </button>
+        </Card>
+      )}
+      {tab === "audit" && (
+        <Card className="!p-0 overflow-hidden">
+          <h2 className="px-5 pt-5 text-lg font-bold tracking-tight">Admin audit log</h2>
+          <ul className="divide-y divide-ink/5 px-5 pb-3">
+            {data.audit.map((a, i) => (
+              <li key={i} className="py-2.5 text-sm">
+                <span className="font-semibold">{a.action}</span>
+                <span className="text-ink/55"> · {a.adminEmail} · {fmtDateTime(a.createdAt)}</span>
+              </li>
+            ))}
+            {data.audit.length === 0 && <li className="py-3 text-sm text-ink/50">No admin actions yet.</li>}
+          </ul>
+        </Card>
+      )}
+      {tab !== "overview" ? null : (<>
 
       <DarkCard>
         <Eyebrow dark>Revenue this month</Eyebrow>
@@ -214,15 +325,20 @@ export default function AdminPage() {
 
       <Card className="!p-0 overflow-hidden">
         <h2 className="px-5 pt-5 text-lg font-bold tracking-tight">Hosts ({data.hosts.length})</h2>
+        <div className="px-5 pt-3">
+          <input type="search" placeholder="Search name, email, phone…" aria-label="Search hosts"
+            className="w-full rounded-full bg-ink/5 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-coal/20"
+            value={hostSearch} onChange={(e) => setHostSearch(e.target.value)} />
+        </div>
         <div className="overflow-x-auto pb-3">
           <table className="w-full border-collapse">
             <thead><tr>
               <th className={thCls}>Host</th><th className={thCls}>Phone</th>
               <th className={thCls}>Share %</th><th className={thCls}>Sharing</th>
-              <th className={thCls}>KYC</th><th className={thCls}>Joined</th>
+              <th className={thCls}>KYC</th><th className={thCls}>Account</th><th className={thCls}>Joined</th>
             </tr></thead>
             <tbody>
-              {data.hosts.map((h) => (
+              {data.hosts.filter((h) => !hostSearch || [h.name, h.email, h.phone].join(' ').toLowerCase().includes(hostSearch.toLowerCase())).map((h) => (
                 <tr key={h.id} className="border-t border-ink/5">
                   <td className={tdCls}>
                     <span className="font-semibold">{h.name ?? "—"}</span>
@@ -260,11 +376,22 @@ export default function AdminPage() {
                     </button>
                   </td>
                   <td className={tdCls}><StatusPill status={h.kycStatus} /></td>
+                  <td className={tdCls}>
+                    <StatusPill status={h.accountStatus} />
+                    <span className="mt-1.5 flex gap-1.5">
+                      {h.accountStatus !== "approved" && (
+                        <button type="button" className={ghostBtnCls} disabled={busy === `host-status-${h.id}`}
+                          onClick={() => act(`host-status-${h.id}`, { action: "host_status", hostId: h.id, status: "approved" }, "Host approved.")}>Approve</button>)}
+                      {h.accountStatus !== "suspended" && (
+                        <button type="button" className={ghostBtnCls} disabled={busy === `host-status-${h.id}`}
+                          onClick={() => act(`host-status-${h.id}`, { action: "host_status", hostId: h.id, status: "suspended" }, "Host suspended. Sharing turned off.")}>Suspend</button>)}
+                    </span>
+                  </td>
                   <td className={tdCls}>{fmtDate(h.createdAt)}</td>
                 </tr>
               ))}
               {data.hosts.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={6}>No hosts yet.</td></tr>
+                <tr><td className={`${tdCls} text-ink/50`} colSpan={7}>No hosts yet.</td></tr>
               )}
             </tbody>
           </table>
@@ -278,7 +405,7 @@ export default function AdminPage() {
             <thead><tr>
               <th className={thCls}>Router</th><th className={thCls}>Host</th>
               <th className={thCls}>Status</th><th className={thCls}>Last seen</th>
-              <th className={thCls}>SSID / Location</th>
+              <th className={thCls}>SSID / Location</th><th className={thCls}>Config</th><th className={thCls}>Command</th>
             </tr></thead>
             <tbody>
               {data.routers.map((r) => (
@@ -296,10 +423,18 @@ export default function AdminPage() {
                   <td className={tdCls}><StatusPill status={r.status} /></td>
                   <td className={tdCls}>{fmtDateTime(r.lastSeenAt)}</td>
                   <td className={tdCls}>{[r.ssid, r.location].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className={tdCls}>{r.configVersion ? `v${r.configVersion}` : "not applied yet"}
+                    {r.configAppliedAt && <span className="block text-xs text-ink/50">{fmtDateTime(r.configAppliedAt)}</span>}</td>
+                  <td className={tdCls}><span className="flex gap-1.5">
+                    <button type="button" className={ghostBtnCls} disabled={busy === `cmd-${r.id}`}
+                      onClick={() => act(`cmd-${r.id}`, { action: "router_command", routerId: r.id, command: "config_refresh" }, "Config refresh queued — router applies it on next check-in.")}>Refresh config</button>
+                    <button type="button" className={ghostBtnCls} disabled={busy === `cmd-${r.id}`}
+                      onClick={() => act(`cmd-${r.id}`, { action: "router_command", routerId: r.id, command: "restart" }, "Restart queued — router applies it on next check-in.")}>Restart</button>
+                  </span></td>
                 </tr>
               ))}
               {data.routers.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={5}>No routers registered yet.</td></tr>
+                <tr><td className={`${tdCls} text-ink/50`} colSpan={7}>No routers registered yet. Commands queue here and apply at router check-in.</td></tr>
               )}
             </tbody>
           </table>
@@ -314,7 +449,7 @@ export default function AdminPage() {
               <th className={thCls}>Guest</th><th className={thCls}>Pack</th>
               <th className={thCls}>Amount</th><th className={thCls}>Host share</th>
               <th className={thCls}>Status</th><th className={thCls}>Host</th>
-              <th className={thCls}>Started</th><th className={thCls}>Expires</th>
+              <th className={thCls}>Started</th><th className={thCls}>Expires</th><th className={thCls}>Actions</th>
             </tr></thead>
             <tbody>
               {data.sessions.map((g) => (
@@ -327,16 +462,56 @@ export default function AdminPage() {
                   <td className={tdCls}>{g.hostName ?? "—"}</td>
                   <td className={tdCls}>{fmtDateTime(g.startedAt ?? g.createdAt)}</td>
                   <td className={tdCls}>{fmtDateTime(g.expiresAt)}</td>
+                  <td className={tdCls}><span className="flex flex-wrap gap-1.5">
+                    {(g.status === "approved" || g.status === "active") && (
+                      <button type="button" className={ghostBtnCls} disabled={busy === `sess-${g.id}`}
+                        onClick={() => act(`sess-${g.id}`, { action: "terminate_session", sessionId: g.id }, "Session terminated.")}>Terminate</button>)}
+                    <button type="button" className={ghostBtnCls} disabled={busy === `sess-${g.id}`}
+                      onClick={() => act(`sess-${g.id}`, { action: "flag_session", sessionId: g.id }, g.abuseFlagged ? "Abuse flag removed." : "Session flagged for abuse review.")}>
+                      {g.abuseFlagged ? "Unflag" : "Flag abuse"}</button>
+                    <button type="button" className={ghostBtnCls} disabled={busy === `sess-${g.id}`}
+                      onClick={() => act(`sess-${g.id}`, { action: "block_guest", sessionId: g.id }, "Guest blocked and session terminated.")}>Block guest</button>
+                  </span></td>
                 </tr>
               ))}
               {data.sessions.length === 0 && (
-                <tr><td className={`${tdCls} text-ink/50`} colSpan={8}>No guest sessions yet.</td></tr>
+                <tr><td className={`${tdCls} text-ink/50`} colSpan={9}>No guest sessions yet.</td></tr>
               )}
             </tbody>
           </table>
         </div>
       </Card>
 
+      {data.blocked.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">Blocked guests ({data.blocked.length})</h2>
+          <ul className="mt-2 divide-y divide-ink/5">
+            {data.blocked.map((b) => (
+              <li key={b.guestRef} className="flex items-center justify-between py-2.5 text-sm">
+                <span><span className="font-mono text-xs">{b.guestRef}</span>
+                  <span className="block text-xs text-ink/50">{b.reason ?? ""} · {fmtDateTime(b.createdAt)}</span></span>
+                <button type="button" className={ghostBtnCls} disabled={busy === `unblock-${b.guestRef}`}
+                  onClick={() => act(`unblock-${b.guestRef}`, { action: "unblock_guest", guestRef: b.guestRef }, "Guest unblocked.")}>Unblock</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {data.commands.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold tracking-tight">Router commands</h2>
+          <p className="mt-1 text-xs text-ink/50">Queued commands apply when the router next checks in.</p>
+          <ul className="mt-2 divide-y divide-ink/5">
+            {data.commands.map((c) => (
+              <li key={c.id} className="flex items-center justify-between py-2.5 text-sm">
+                <span className="font-semibold capitalize">{(c.command ?? "").replace("_", " ")}</span>
+                <span className="text-ink/55">{c.routerName ?? ""} · {fmtDateTime(c.createdAt)}</span>
+                <StatusPill status={c.status} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card className="!p-0 overflow-hidden">
         <h2 className="px-5 pt-5 text-lg font-bold tracking-tight">Payouts ({data.payouts.length})</h2>
         <div className="overflow-x-auto pb-3">
@@ -394,6 +569,7 @@ export default function AdminPage() {
           </table>
         </div>
       </Card>
+      </>)}
     </div>
   );
 }
