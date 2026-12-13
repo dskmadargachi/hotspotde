@@ -1,9 +1,22 @@
 "use client";
-import { BadgeIndianRupee, Bell, MessageCircle, ShieldCheck, Store, Users, Wifi } from "lucide-react";
+import Link from "next/link";
+import { BadgeIndianRupee, MessageCircle, ShieldCheck, Store, TrendingUp, Users, Wallet, Wifi } from "lucide-react";
 import { Card, DarkCard, Eyebrow, PillLink } from "@/components/ui";
 import Logo from "@/components/Logo";
 import { useLang } from "@/components/LanguageProvider";
 import { fmt } from "@/lib/i18n";
+
+/** Decorative Wi-Fi signal arcs radiating from a corner dot. */
+function SignalArcs({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden className={className} fill="none">
+      {[18, 36, 54, 72, 90, 108].map((r) => (
+        <circle key={r} cx="120" cy="0" r={r} stroke="currentColor" strokeWidth="7" opacity={1 - r / 140} />
+      ))}
+      <circle cx="120" cy="0" r="6" fill="currentColor" />
+    </svg>
+  );
+}
 
 export default function Home() {
   const { t } = useLang();
@@ -17,69 +30,119 @@ export default function Home() {
     { Icon: MessageCircle, title: t.step2Title, text: t.step2Text },
     { Icon: BadgeIndianRupee, title: t.step3Title, text: t.step3Text },
   ];
-  const stats = [
-    { value: "30%", label: t.statShare },
-    { value: "₹5", label: t.statFrom },
-    { value: t.statLoginValue, label: t.statLogin },
+  const trustChips = [
+    { Icon: MessageCircle, label: t.heroChipOtp },
+    { Icon: BadgeIndianRupee, label: t.heroChipShare },
+    { Icon: Wallet, label: t.heroChipUpi },
   ];
   const heroParts = fmt(t.heroText, { share: "30%" }).split("30%");
   return (
     <div className="space-y-5">
-      <div className="pt-2 text-center">
-        <div className="flex justify-center"><Logo size={56} /></div>
-        <Eyebrow>{t.tagline}</Eyebrow>
-        <h1 className="mx-auto mt-2 max-w-[16ch] text-[36px] font-extrabold leading-[1.15] tracking-tight">
-          {t.heroTitleA} <span className="text-leaf-600">{t.heroTitleB}</span>
-        </h1>
-        <p className="mx-auto mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ink/60">
-          {heroParts[0]}<span className="font-bold text-ink">30%</span>{heroParts.slice(1).join("30%")}
-        </p>
-        <div className="mx-auto mt-5 max-w-sm space-y-2.5">
-          <PillLink href="/host">{t.heroHostCta}</PillLink>
-          <PillLink href="/login" className="!bg-white !text-coal ring-1 ring-black/10">{t.heroGuestCta}</PillLink>
-        </div>
-      </div>
-
-      <div className="flex justify-center py-2" aria-hidden>
-        <div className="relative w-[210px] rounded-[2rem] bg-coal p-2 shadow-card">
-          <div className="rounded-[1.7rem] bg-[#eef1f6] p-3">
-            <div className="rounded-2xl bg-coal p-3.5 text-white">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/50">{t.demoEarningsMonth}</p>
-              <p className="mt-1 text-[26px] font-extrabold leading-none">₹1,180</p>
-              <svg viewBox="0 0 100 28" className="mt-2 h-7 w-full" preserveAspectRatio="none">
-                <polyline points="0,22 18,18 36,20 54,12 72,14 100,5" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-              <div className="rounded-2xl bg-white p-3">
-                <Users size={15} className="text-leaf-600" />
-                <p className="mt-1 text-lg font-extrabold leading-none">3</p>
-                <p className="text-[10px] text-ink/50">{t.guestsNow}</p>
-              </div>
-              <div className="rounded-2xl bg-white p-3">
-                <Wifi size={15} className="text-leaf-600" />
-                <p className="mt-1 text-lg font-extrabold leading-none">42 GB</p>
-                <p className="text-[10px] text-ink/50">{t.sharedData}</p>
-              </div>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between rounded-2xl bg-white p-3">
-              <span className="flex items-center gap-1.5 text-xs font-bold"><span className="h-2 w-2 rounded-full bg-emerald-500" /> {t.sharingOn}</span>
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-leaf-600 text-white"><Bell size={12} /></span>
+      {/* ---------------------------------------------------------- hero */}
+      <section className="relative overflow-hidden rounded-[2rem] bg-white p-5 shadow-card">
+        <SignalArcs className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 text-leaf-100" />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <Logo size={46} />
+            <div className="min-w-0">
+              <Eyebrow>{t.tagline}</Eyebrow>
+              <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-leaf-700">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-leaf-500 opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-leaf-600" />
+                </span>
+                {t.sharingOn}
+              </p>
             </div>
           </div>
-          <span className="absolute -right-3 top-10 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold shadow-soft">{t.todayChip}</span>
-          <span className="absolute -left-3 bottom-14 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold shadow-soft">{t.upiPayout}</span>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        {stats.map((s) => (
-          <Card key={s.label} className="!p-3.5 text-center">
-            <p className="text-xl font-extrabold tracking-tight text-leaf-600">{s.value}</p>
-            <p className="mt-1 text-[11px] leading-snug text-ink/55">{s.label}</p>
-          </Card>
-        ))}
-      </div>
+          <h1 className="mt-4 max-w-[15ch] text-[34px] font-extrabold leading-[1.12] tracking-tight">
+            {t.heroTitleA}{" "}
+            <span className="relative whitespace-nowrap text-leaf-600">
+              {t.heroTitleB}
+              <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden className="absolute -bottom-1 left-0 h-2 w-full">
+                <path d="M2 6 Q 50 0 98 5" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" opacity="0.45" />
+              </svg>
+            </span>
+          </h1>
+          <p className="mt-3 max-w-[40ch] text-[15px] leading-relaxed text-ink/60">
+            {heroParts[0]}<span className="font-bold text-ink">30%</span>{heroParts.slice(1).join("30%")}
+          </p>
+
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {trustChips.map(({ Icon, label }) => (
+              <li key={label} className="flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1.5 text-xs font-bold text-leaf-700">
+                <Icon size={14} aria-hidden /> {label}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-5 space-y-2.5">
+            <PillLink href="/host">{t.heroHostCta}</PillLink>
+            <PillLink href="/login" className="!bg-white !text-coal ring-1 ring-black/10">{t.heroGuestCta}</PillLink>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {packs.map((p) => (
+              <Link
+                key={p.name}
+                href="/packs"
+                className={`rounded-2xl p-3 text-center transition hover:-translate-y-0.5 ${
+                  p.popular ? "bg-coal text-white shadow-card" : "bg-appbg text-ink ring-1 ring-black/5"
+                }`}
+              >
+                <span className={`block text-[10px] font-bold uppercase tracking-wider ${p.popular ? "text-emerald-300" : "text-ink/45"}`}>
+                  {p.name}
+                </span>
+                <span className="mt-0.5 block text-xl font-extrabold leading-none tracking-tight">{p.price}</span>
+                <span className={`mt-1 block text-[10px] leading-snug ${p.popular ? "text-white/60" : "text-ink/50"}`}>
+                  {p.detail}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------- demo earnings card */}
+      <DarkCard className="relative overflow-hidden !p-5">
+        <SignalArcs className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 text-white/10" />
+        <div className="relative">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">{t.demoEarningsMonth}</p>
+              <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight">₹1,180</p>
+            </div>
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-leaf-600 px-2.5 py-1 text-[11px] font-bold text-white">
+              <TrendingUp size={13} aria-hidden /> {t.todayChip}
+            </span>
+          </div>
+          <svg viewBox="0 0 100 28" className="mt-3 h-9 w-full" preserveAspectRatio="none" aria-hidden>
+            <defs>
+              <linearGradient id="hero-trend-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#22c55e" stopOpacity="0.35" />
+                <stop offset="1" stopColor="#22c55e" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon points="0,22 18,18 36,20 54,12 72,14 100,5 100,28 0,28" fill="url(#hero-trend-fill)" />
+            <polyline points="0,22 18,18 36,20 54,12 72,14 100,5" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3.5">
+            <div>
+              <p className="flex items-center gap-1.5 text-base font-extrabold leading-none"><Users size={15} className="text-emerald-300" aria-hidden /> 3</p>
+              <p className="mt-1 text-[10px] text-white/50">{t.guestsNow}</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-1.5 text-base font-extrabold leading-none"><Wifi size={15} className="text-emerald-300" aria-hidden /> 42 GB</p>
+              <p className="mt-1 text-[10px] text-white/50">{t.sharedData}</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-1.5 text-base font-extrabold leading-none"><Wallet size={15} className="text-emerald-300" aria-hidden /> UPI</p>
+              <p className="mt-1 text-[10px] text-white/50">{t.upiPayout}</p>
+            </div>
+          </div>
+        </div>
+      </DarkCard>
 
       <Card>
         <h2 className="text-lg font-extrabold tracking-tight">{t.howItWorks}</h2>
