@@ -75,23 +75,40 @@ export default function ChatWidget() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
-  const BTN = 44;
+  const BTN = 48;
   const signedIn = role === "host" || role === "admin" || !!guestSession;
   const NAV_CLEAR = signedIn ? 92 : 56; // clear bottom nav only when it is shown
-  const clampPos = (x: number, y: number) => ({
-    x: Math.min(Math.max(8, x), window.innerWidth - BTN - 8),
-    y: Math.min(Math.max(8, y), window.innerHeight - BTN - NAV_CLEAR),
-  });
+  // The button may only live in the lower part of the screen — never in
+  // or near the header (a saved top position once parked it there).
+  const topMin = () => Math.max(160, Math.floor(window.innerHeight * 0.4));
+  const clampPos = (x: number, y: number) => {
+    const maxY = Math.max(topMin(), window.innerHeight - BTN - NAV_CLEAR);
+    return {
+      x: Math.min(Math.max(8, x), Math.max(8, window.innerWidth - BTN - 8)),
+      y: Math.min(Math.max(topMin(), y), maxY),
+    };
+  };
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem("hotspotde-chat-pos") || "null");
-      if (saved && typeof saved.x === "number" && typeof saved.y === "number") setPos(clampPos(saved.x, saved.y));
+      // v2 key: positions saved by the old unclamped drag (incl. in the
+      // header) are discarded instead of restored.
+      localStorage.removeItem("hotspotde-chat-pos");
+      const saved = JSON.parse(localStorage.getItem("hotspotde-chat-pos-v2") || "null");
+      if (saved && typeof saved.x === "number" && typeof saved.y === "number"
+        && saved.y >= topMin() && saved.x >= 0 && saved.x <= window.innerWidth) {
+        setPos(clampPos(saved.x, saved.y));
+      }
     } catch { /* ignore */ }
     const onResize = () => setPos((p) => (p ? clampPos(p.x, p.y) : p));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Re-clamp when the bottom nav appears/disappears with sign-in state.
+  useEffect(() => {
+    setPos((p) => (p ? clampPos(p.x, p.y) : p));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: rect.left, origY: rect.top, moved: false };
@@ -108,7 +125,7 @@ export default function ChatWidget() {
     const d = dragRef.current; dragRef.current = null;
     if (d?.moved) {
       suppressClick.current = true;
-      setPos((p) => { if (p) { try { localStorage.setItem("hotspotde-chat-pos", JSON.stringify(p)); } catch { /* ignore */ } } return p; });
+      setPos((p) => { if (p) { try { localStorage.setItem("hotspotde-chat-pos-v2", JSON.stringify(p)); } catch { /* ignore */ } } return p; });
     }
   }
 
@@ -214,7 +231,7 @@ export default function ChatWidget() {
           </form>
         </section>
       )}
-      <div className="fixed z-50 h-11 w-11"
+      <div className="fixed z-50 h-12 w-12"
         style={pos ? { left: pos.x, top: pos.y } : { right: 12, bottom: signedIn ? "calc(5.75rem + env(safe-area-inset-bottom))" : "calc(1rem + env(safe-area-inset-bottom))" }}>
         {intro && !open && !stuck && (
           <div className={`hd-pop absolute ${pos && pos.y < 180 ? "top-[calc(100%+0.5rem)]" : "bottom-[calc(100%+0.5rem)]"} w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl backdrop-blur-xl`}>
@@ -235,10 +252,10 @@ export default function ChatWidget() {
         <button aria-label={s.open} aria-expanded={open}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
           onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setOpen((o) => !o); setStuck(null); dismissIntro(); }}
-          className="hd-tap group relative grid h-11 w-11 touch-none select-none place-items-center rounded-full border border-white/30 bg-coal/90 text-white shadow-xl shadow-black/25 backdrop-blur-xl">
-          <span aria-hidden className="hd-chat-ping absolute inset-0 rounded-full bg-accent/40" />
-          <span className="hd-bob relative grid place-items-center">
-            {open ? <X size={20} aria-hidden /> : <MessageCircle size={20} aria-hidden />}
+          className="hd-tap group relative grid h-12 w-12 touch-none select-none place-items-center rounded-full border border-white/30 bg-coal text-white shadow-xl shadow-black/25">
+          <span aria-hidden className="hd-chat-ping pointer-events-none absolute inset-0 rounded-full bg-accent/40" />
+          <span className="hd-bob relative z-10 grid place-items-center text-white">
+            {open ? <X size={22} strokeWidth={2.4} aria-hidden /> : <MessageCircle size={22} strokeWidth={2.4} aria-hidden />}
           </span>
           <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-white" />
         </button>

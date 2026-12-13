@@ -23,9 +23,12 @@ export default function Header() {
       {/* One line on every page: logo + "Hotspot De" name, the minimized
           language dropdown, and the single role pill. */}
       <div className="flex items-center gap-1.5">
-        <Link href={homeHref} aria-label="Hotspot De" className="group hd-tap flex shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
-          <Logo size={34} />
-          <span className="whitespace-nowrap text-[15px] max-[380px]:hidden">Hotspot De</span>
+        <Link href={homeHref} aria-label="Hotspot De" className="group hd-tap flex min-h-11 shrink-0 items-center gap-1.5 font-extrabold tracking-tight">
+          <Logo size={32} />
+          {/* Wordmark always visible — most phones are ≤380px wide, so
+              never hide it; small text keeps logo+name+EN(+pill) on
+              one line at 320px+. */}
+          <span className="whitespace-nowrap text-sm min-[400px]:text-[15px]">Hotspot De</span>
         </Link>
         <span className="ml-auto flex items-center gap-1.5"><LanguageSwitcher />
         {pill && (
