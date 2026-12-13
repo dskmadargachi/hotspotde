@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Settings as SettingsIcon, ShieldCheck, Store, UserRound } from "lucide-react";
+import { LogOut, Settings as SettingsIcon, ShieldCheck, UserRound } from "lucide-react";
 import { Card, DemoBadge, PageHead, PillLink } from "@/components/ui";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
@@ -59,20 +59,12 @@ export default function SettingsPage() {
           </Card></Reveal>
 
           <Reveal delay={60}><Card>
-            <h2 className="flex items-center gap-2 font-bold">
-              {role === "admin" ? <ShieldCheck size={18} aria-hidden /> : <Store size={18} aria-hidden />} {t.mode}
-            </h2>
-            <p className="mt-1.5 text-sm text-ink/60">
-              {role === "admin" ? t.modeAdminText : role === "host" ? t.modeHostText : t.modeText}
-            </p>
-            <PillLink href={role === "admin" ? "/admin" : "/host"} className="mt-4">
-              {role === "admin" ? t.goAdminPanel : role === "host" ? t.goDashboard : t.switchHostMode}
-            </PillLink>
-          </Card></Reveal>
-
-          <Reveal delay={60}><Card>
             <h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={18} aria-hidden /> {t.privacy}</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-ink/60">{t.privacyText}</p>
+            <div className="mt-4 space-y-2">
+              <PillLink href="/privacy" light>{t.privacyTitle}</PillLink>
+              <PillLink href="/terms" light>{t.termsTitle}</PillLink>
+            </div>
           </Card></Reveal>
 
           {(isStaff || guestPhone) && <button type="button" onClick={logOut} disabled={signingOut} aria-busy={signingOut}
