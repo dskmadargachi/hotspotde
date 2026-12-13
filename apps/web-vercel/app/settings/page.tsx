@@ -2,12 +2,11 @@
 import Link from "next/link";
 import { LogOut, ShieldCheck, Store } from "lucide-react";
 import { Card, DemoBadge, PageHead, PillLink } from "@/components/ui";
-import { LANGS } from "@/lib/i18n";
 import { DEMO_GUEST as D } from "@/lib/demo";
 import { useLang } from "@/components/LanguageProvider";
 
 export default function SettingsPage() {
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
   return (
     <div className="space-y-5">
       <PageHead eyebrow="Hotspot De" title={t.navSettings} right={<DemoBadge label={t.demoWord} />} />
@@ -19,19 +18,6 @@ export default function SettingsPage() {
           <div className="flex justify-between"><dt className="text-ink/55">{t.memberSince}</dt><dd className="font-semibold">{t.memberSinceValue}</dd></div>
         </dl>
         <p className="mt-3 text-xs text-ink/50">{t.demoAccountNote}</p>
-      </Card>
-
-      <Card>
-        <h2 className="font-bold">{t.language}</h2>
-        <div role="group" aria-label={t.language} className="mt-3 flex rounded-full bg-appbg p-1">
-          {LANGS.map((l) => (
-            <button key={l.code} type="button" aria-pressed={lang === l.code} onClick={() => setLang(l.code)}
-              className={`flex-1 rounded-full px-3 py-2 text-sm font-semibold transition ${lang === l.code ? "bg-coal text-white" : "text-ink/60"}`}>
-              {l.label}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2.5 text-xs text-ink/50">{t.languageApplies}</p>
       </Card>
 
       <Card>
