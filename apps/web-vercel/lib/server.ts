@@ -31,3 +31,32 @@ export const supabaseConfigured = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE
 export function jsonError(message: string, status = 400, code?: string) {
   return Response.json({ error: message, ...(code ? { code } : {}) }, { status });
 }
+
+import { verifyHostSession } from "./host-session";
+/** Resolve the signed-in host row for a request, from EITHER a Supabase
+ *  JWT (email/password or email-OTP login) OR a mobile-OTP host session
+ *  token (x-host-token). Returns the hosts row or null. A host only ever
+ *  resolves to their own row. */
+export async function resolveHost(req: Request) {
+  const sql = getSql();
+  if (!sql) return null;
+  const user = await verifySupabaseUser(req);
+  if (user) {
+    const rows = await sql`SELECT * FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
+    if (rows.length) return rows[0] as Record<string, unknown>;
+    return null;
+  }
+  const session = verifyHostSession(req);
+  if (session) {
+    const rows = await sql`SELECT * FROM hosts WHERE id::text = ${session.hostId} LIMIT 1`;
+    if (rows.length) return rows[0] as Record<string, unknown>;
+  }
+  return null;
+}
+/** True when the request carries any host credential (even if the host
+ *  row lookup then fails) — used to avoid demo fallbacks for signed-in
+ *  hosts. */
+export async function hasHostCredential(req: Request): Promise<boolean> {
+  if (verifyHostSession(req)) return true;
+  return Boolean(await verifySupabaseUser(req));
+}

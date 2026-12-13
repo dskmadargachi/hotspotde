@@ -1,4 +1,4 @@
-import { getSql, verifySupabaseUser, supabaseConfigured, jsonError } from "@/lib/server";
+import { getSql, resolveHost, hasHostCredential, supabaseConfigured, jsonError } from "@/lib/server";
 import { ensurePlatformSchema } from "@/lib/platform";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 const DEMO = { demo: true, hostName: "Demo Host", routerOnline: true, guestsNow: 3,
@@ -9,13 +9,15 @@ const DEMO = { demo: true, hostName: "Demo Host", routerOnline: true, guestsNow:
 export async function GET(req: Request) {
   const sql = getSql();
   if (!sql || !supabaseConfigured()) return Response.json(DEMO); // clearly-marked demo fallback
-  const user = await verifySupabaseUser(req);
-  if (!user) return jsonError("Unauthorized", 401, "unauthorized");
   try {
     await ensurePlatformSchema(sql);
-    const hosts = await sql`SELECT * FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
-    if (!hosts.length) return jsonError("Host profile not found", 404, "host_not_found");
-    const host = hosts[0] as Record<string, unknown>;
+    const host = await resolveHost(req);
+    if (!host) {
+      const authed = await hasHostCredential(req);
+      return authed
+        ? jsonError("Host profile not found", 404, "host_not_found")
+        : jsonError("Unauthorized", 401, "unauthorized");
+    }
     const hostId = host.id as string;
     // Anonymised guests only: short hash prefix, never raw phone numbers.
     const active = await sql`SELECT LEFT(md5(COALESCE(phone_hash, id::text)), 4) AS anon
@@ -39,7 +41,7 @@ export async function GET(req: Request) {
     const shareMonthPaise = Number((earn[0] as Record<string,unknown>)?.month ?? 0);
     const hours = (host.operating_hours ?? {}) as Record<string, unknown>;
     return Response.json({
-      demo: false, hostName: host.full_name ?? user.email,
+      demo: false, hostName: host.full_name ?? host.email ?? "Host",
       revenueSharePct: Number(host.revenue_share_pct ?? 50),
       upiId: host.upi_id ? String(host.upi_id) : "",
       accountStatus: String(host.account_status ?? "approved"),

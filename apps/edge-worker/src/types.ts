@@ -98,6 +98,10 @@ export const LEGACY_PACK_LABELS: Record<string, string> = {
 export interface GuestJwtClaims {
   sub: string; // sha256(phone)
   sessionId?: string;
+  /** Host phone-proof tokens only: purpose + the verified phone itself,
+   *  so the web app can create/find the host account. Short-lived. */
+  purpose?: string;
+  phone?: string;
   iat: number;
   exp: number;
 }

@@ -201,6 +201,36 @@ app.post("/api/otp/verify", async (c) => {
   return c.json({ ok: true, token, expiresInSec: 30 * 60 });
 });
 
+// --- Host mobile-OTP verify -> short-lived phone-proof token ---
+// Same WhatsApp OTP store/rate limits as guest login. The web app verifies
+// this token with the shared GUEST_JWT_SECRET and creates/finds the host
+// account; the OTP itself never reaches the web app.
+app.post("/api/host/otp/verify", async (c) => {
+  const body = await c.req.json().catch(() => null) as { phone?: unknown; code?: unknown } | null;
+  const phone = normalizeIndianPhone(body?.phone);
+  const code = typeof body?.code === "string" ? body.code.trim() : "";
+  if (!phone || !/^\d{6}$/.test(code)) return c.json({ error: "invalid_request" }, 400);
+  if (!c.env.GUEST_JWT_SECRET) return c.json({ error: "server_misconfigured" }, 503);
+  const result = await verifyOtp(c.env, phone, code);
+  if (result !== "ok") {
+    const status = result === "too_many_attempts" ? 429 : 401;
+    const messages: Record<string, string> = {
+      mismatch: "That OTP is wrong. Check the WhatsApp message and try again.",
+      expired: "This OTP has expired. Request a new one.",
+      not_found: "No OTP found for this number. Request a new OTP first.",
+      too_many_attempts: "Too many wrong attempts. Wait a minute, then request a new OTP.",
+    };
+    return c.json({ error: `otp_${result}`, message: messages[result] }, status);
+  }
+  const phoneHash = await sha256Hex(phone);
+  const phoneToken = await signGuestJwt(
+    c.env.GUEST_JWT_SECRET,
+    { sub: phoneHash, purpose: "host-phone", phone },
+    10 * 60,
+  );
+  return c.json({ ok: true, phoneToken, expiresInSec: 10 * 60 });
+});
+
 // --- Approve session after pack selection / UPI payment ---
 app.post("/nds/approve", async (c) => {
   const auth = c.req.header("authorization") ?? "";

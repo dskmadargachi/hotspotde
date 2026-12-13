@@ -13,13 +13,14 @@ import { Reveal, Skeleton, Spinner } from "@/components/motion";
  *  account and their own area; guests see the guest account. No mixing. */
 export default function SettingsPage() {
   const { t } = useLang();
-  const { role, email, guestPhone, setGuestPhone } = useRole();
+  const { role, email, guestPhone, setGuestPhone, setHostSession } = useRole();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   async function logOut() {
     setSigningOut(true);
     try { await getSupabase()?.auth.signOut(); } catch { /* still leave */ }
     setGuestPhone(null);
+    setHostSession(null);
     router.push("/");
   }
   const isStaff = role === "host" || role === "admin";

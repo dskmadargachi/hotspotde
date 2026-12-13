@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getSql, jsonError, verifySupabaseUser } from "@/lib/server";
+import { getSql, jsonError, resolveHost, verifySupabaseUser } from "@/lib/server";
 import { isAdminEmail } from "@/lib/roles";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 
@@ -60,10 +60,12 @@ async function guestContext(token: string): Promise<string | null> {
   } catch { return null; }
 }
 
-async function hostContext(user: { id: string; email?: string | null }): Promise<string> {
+async function hostContext(user: { id: string; email?: string | null; hostId?: string }): Promise<string> {
   const sql = getSql(); if (!sql) return "";
   try {
-    const hosts = await sql`SELECT id, revenue_share_pct, sharing_enabled, account_status, upi_id FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
+    const hosts = user.hostId
+      ? await sql`SELECT id, revenue_share_pct, sharing_enabled, account_status, upi_id FROM hosts WHERE id::text = ${user.hostId} LIMIT 1`
+      : await sql`SELECT id, revenue_share_pct, sharing_enabled, account_status, upi_id FROM hosts WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
     if (!hosts.length) return "Host login verified but no host profile found yet; guide them to finish host setup.";
     const h = hosts[0] as any;
     const earn = await sql`SELECT COALESCE(SUM(host_share_paise) FILTER (WHERE created_at::date = CURRENT_DATE),0) AS today, COALESCE(SUM(host_share_paise) FILTER (WHERE date_trunc('month',created_at) = date_trunc('month',now())),0) AS month, COUNT(*) FILTER (WHERE status IN ('approved','active') AND expires_at > now()) AS guests_now FROM guest_sessions WHERE host_id = ${h.id}`;
@@ -86,7 +88,16 @@ export async function POST(req: Request) {
     role = isAdminEmail(user.email) ? "admin" : "host";
     identity = `host:${user.id}`;
     if (role === "host") context = await hostContext(user);
-  } else {
+  } else if (req.headers.get("x-host-token")) {
+    // Mobile-OTP host session: resolve to that host's own row only.
+    const host = await resolveHost(req);
+    if (host) {
+      role = "host";
+      identity = `host:${String(host.id)}`;
+      context = await hostContext({ id: "", hostId: String(host.id) });
+    }
+  }
+  if (role === "visitor") {
     const guestToken = req.headers.get("x-guest-token") || "";
     if (guestToken) {
       const ctx = await guestContext(guestToken);

@@ -1,4 +1,4 @@
-import { getSql, verifySupabaseUser, supabaseConfigured, jsonError } from "@/lib/server";
+import { getSql, resolveHost, hasHostCredential, supabaseConfigured, jsonError } from "@/lib/server";
 import { ensurePlatformSchema } from "@/lib/platform";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 
@@ -7,14 +7,15 @@ export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const sql = getSql();
   if (!sql || !supabaseConfigured()) return Response.json({ ok: true, demo: true });
-  const user = await verifySupabaseUser(req);
-  if (!user) return jsonError("Unauthorized", 401, "unauthorized");
   try {
     await ensurePlatformSchema(sql);
-    const hosts = await sql`SELECT id, upi_id FROM hosts
-      WHERE supabase_user_id::text = ${user.id} OR lower(email) = lower(${user.email ?? ""}) LIMIT 1`;
-    if (!hosts.length) return jsonError("Host profile not found", 404, "host_not_found");
-    const host = hosts[0] as Record<string, unknown>;
+    const host = await resolveHost(req);
+    if (!host) {
+      const authed = await hasHostCredential(req);
+      return authed
+        ? jsonError("Host profile not found", 404, "host_not_found")
+        : jsonError("Unauthorized", 401, "unauthorized");
+    }
     if (!host.upi_id) return jsonError("Add your UPI ID first", 422, "upi_missing");
     const pending = await sql`SELECT id FROM payouts WHERE host_id = ${host.id}
       AND status IN ('pending','processing') LIMIT 1`;

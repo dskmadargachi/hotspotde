@@ -2,8 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
 import {
-  GUEST_PHONE_KEY, GUEST_SESSION_KEY, isGuestSessionValid, roleForEmail,
-  type GuestSession, type Role,
+  GUEST_PHONE_KEY, GUEST_SESSION_KEY, HOST_SESSION_KEY,
+  isGuestSessionValid, isHostSessionValid, roleForEmail,
+  type GuestSession, type HostSession, type Role,
 } from "@/lib/roles";
 
 type RoleContextValue = {
@@ -15,14 +16,29 @@ type RoleContextValue = {
   /** Verified guest login (phone + token), persisted across tabs/refresh
    *  until explicit logout or real token expiry. */
   guestSession: GuestSession | null;
+  /** Mobile-OTP host login (email hosts use the Supabase session). */
+  hostSession: HostSession | null;
+  setHostSession: (session: HostSession | null) => void;
   setGuestSession: (session: GuestSession | null) => void;
   setGuestPhone: (phone: string | null) => void;
 };
 
 const RoleContext = createContext<RoleContextValue>({
   role: null, email: null, guestPhone: null, guestSession: null,
+  hostSession: null, setHostSession: () => {},
   setGuestSession: () => {}, setGuestPhone: () => {},
 });
+
+function loadHostSession(): HostSession | null {
+  try {
+    const raw = window.localStorage.getItem(HOST_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as HostSession;
+    if (isHostSessionValid(parsed)) return parsed;
+    window.localStorage.removeItem(HOST_SESSION_KEY);
+    return null;
+  } catch { return null; }
+}
 
 function loadGuestSession(): GuestSession | null {
   try {
@@ -43,6 +59,9 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [guestSession, setGuestSessionState] = useState<GuestSession | null>(null);
+  const [hostSession, setHostSessionState] = useState<HostSession | null>(null);
+  const [supabaseEmail, setSupabaseEmail] = useState<string | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
   // Phone stored by older builds (no token): shown as the account number
   // and prefilled at login, but OTP is needed once to mint a session.
   const [legacyPhone, setLegacyPhone] = useState<string | null>(null);
@@ -50,18 +69,35 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const session = loadGuestSession();
     setGuestSessionState(session);
+    setHostSessionState(loadHostSession());
     if (!session) {
       try { setLegacyPhone(window.localStorage.getItem(GUEST_PHONE_KEY)); } catch { /* private mode */ }
     }
     const supabase = getSupabase();
-    if (!supabase) { setRole("guest"); return; }
+    if (!supabase) { setAuthResolved(true); return; }
     const apply = (sessionEmail: string | null | undefined) => {
-      setEmail(sessionEmail ?? null);
-      setRole(roleForEmail(sessionEmail));
+      setSupabaseEmail(sessionEmail ?? null);
+      setAuthResolved(true);
     };
     supabase.auth.getSession().then(({ data }) => apply(data.session?.user.email));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => apply(session?.user.email));
     return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // Single role: Supabase admin/host wins, then mobile-OTP host, else guest.
+  useEffect(() => {
+    if (!authResolved) { setRole(null); return; }
+    if (supabaseEmail) { setEmail(supabaseEmail); setRole(roleForEmail(supabaseEmail)); }
+    else if (hostSession) { setEmail(null); setRole("host"); }
+    else { setEmail(null); setRole("guest"); }
+  }, [authResolved, supabaseEmail, hostSession]);
+
+  const setHostSession = useCallback((session: HostSession | null) => {
+    setHostSessionState(session);
+    try {
+      if (session) window.localStorage.setItem(HOST_SESSION_KEY, JSON.stringify(session));
+      else window.localStorage.removeItem(HOST_SESSION_KEY);
+    } catch { /* best-effort */ }
   }, []);
 
   const setGuestSession = useCallback((session: GuestSession | null) => {
@@ -88,9 +124,9 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     () => ({
       role, email,
       guestPhone: guestSession?.phone ?? legacyPhone,
-      guestSession, setGuestSession, setGuestPhone,
+      guestSession, hostSession, setHostSession, setGuestSession, setGuestPhone,
     }),
-    [role, email, guestSession, legacyPhone, setGuestSession, setGuestPhone],
+    [role, email, guestSession, hostSession, legacyPhone, setHostSession, setGuestSession, setGuestPhone],
   );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

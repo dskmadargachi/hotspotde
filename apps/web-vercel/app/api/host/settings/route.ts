@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getSql, verifySupabaseUser, supabaseConfigured, jsonError } from "@/lib/server";
+import { getSql, resolveHost, supabaseConfigured, jsonError } from "@/lib/server";
 import { ensurePlatformSchema } from "@/lib/platform";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 const Body = z.object({
@@ -13,8 +13,8 @@ export async function POST(req: Request) {
   if (!parsed.success) return jsonError("Invalid settings", 422);
   const sql = getSql();
   if (!sql || !supabaseConfigured()) return Response.json({ ok: true, demo: true, settings: parsed.data });
-  const user = await verifySupabaseUser(req);
-  if (!user) return jsonError("Unauthorized", 401);
+  const host = await resolveHost(req);
+  if (!host) return jsonError("Unauthorized", 401);
   const { sharingOn, speedLimitMbps, openTime, closeTime, maxGuests, upiId } = parsed.data;
   try {
     await ensurePlatformSchema(sql);
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       max_guests = COALESCE(${maxGuests ?? null}, max_guests),
       upi_id = CASE WHEN ${upiId === undefined} THEN upi_id ELSE ${upiId || null} END,
       updated_at=now()
-      WHERE supabase_user_id=${user.id} OR email=${user.email} RETURNING id`;
+      WHERE id::text=${String(host.id)} RETURNING id`;
     if (!rows.length) return jsonError("Host profile not found", 404);
     return Response.json({ ok: true, settings: parsed.data });
   } catch (e) { console.error("host settings", e); return jsonError("Could not save settings", 500); }

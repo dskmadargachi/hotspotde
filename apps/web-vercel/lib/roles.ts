@@ -48,3 +48,14 @@ export function makeGuestSession(phone: string, token: string): GuestSession {
 export function isGuestSessionValid(s: GuestSession | null | undefined): s is GuestSession {
   return !!s && !!s.phone && !!s.token && s.expiresAt > Date.now();
 }
+
+export const HOST_SESSION_KEY = "hotspotde-host-session";
+
+/** Persisted mobile-OTP host login: the app-issued host session token
+ *  (sent as x-host-token to host APIs), kept across tabs/refresh until
+ *  logout or token expiry. Email hosts use the Supabase session instead. */
+export type HostSession = { token: string; phone: string; name: string; expiresAt: number };
+
+export function isHostSessionValid(s: HostSession | null | undefined): s is HostSession {
+  return !!s && !!s.token && s.expiresAt > Date.now();
+}

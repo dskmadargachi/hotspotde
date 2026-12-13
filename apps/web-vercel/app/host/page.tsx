@@ -1,10 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Bell, Download, Eye, EyeOff, LogOut, MapPin, Printer, QrCode, Store, UserRound, Users, Wallet } from "lucide-react";
 import { Banner, BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
 import { CountUp, Reveal, Skeleton } from "@/components/motion";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useLang } from "@/components/LanguageProvider";
+import { useRole } from "@/components/RoleProvider";
+import HostAuthForm from "@/components/HostAuthForm";
 import { fmt } from "@/lib/i18n";
 
 type Summary = {
@@ -32,6 +35,8 @@ const DEMO_SUMMARY: Summary = {
 
 export default function HostPage() {
   const { t } = useLang();
+  const { hostSession, setHostSession } = useRole();
+  const [loginMethod, setLoginMethod] = useState<"otp" | "password">("otp");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -45,8 +50,21 @@ export default function HostPage() {
 
   const loadSummary = useCallback(async () => {
     const supabase = getSupabase();
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    if (!session && hostSession) {
+      try {
+        const res = await fetch("/api/host/summary", { headers: { "x-host-token": hostSession.token } });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({})) as { code?: string };
+          setErrorCode(body.code || `http_${res.status}`);
+          setSummary(null); setError(t.dashboardLoadError);
+          return;
+        }
+        setSummary(await res.json()); setError(""); setErrorCode("");
+      } catch { setSummary(null); setError(t.dashboardLoadError); }
+      return;
+    }
     if (!supabase) { setSummary(DEMO_SUMMARY); return; }
-    const session = (await supabase.auth.getSession()).data.session;
     if (!session) {
       // Logged out (once auth has resolved): show the demo dashboard.
       // Before auth resolves, do nothing — a session may still appear, and
@@ -70,11 +88,12 @@ export default function HostPage() {
       if (current) { setSummary(null); setError(t.dashboardLoadError); }
       else if (authRef.current.resolved && !authRef.current.signedIn) setSummary(DEMO_SUMMARY);
     }
-  }, [t.dashboardLoadError]);
+  }, [t.dashboardLoadError, hostSession]);
 
   useEffect(() => {
+    if (hostSession) { authRef.current = { resolved: true, signedIn: true }; loadSummary(); }
     const supabase = getSupabase();
-    if (!supabase) { setSummary(DEMO_SUMMARY); return; }
+    if (!supabase) { if (!hostSession) setSummary(DEMO_SUMMARY); return; }
     supabase.auth.getSession().then(({ data }) => {
       authRef.current = { resolved: true, signedIn: Boolean(data.session) };
       setUserEmail(data.session?.user.email ?? null);
@@ -117,7 +136,7 @@ export default function HostPage() {
   }
   async function forgotPassword() {
     setError(""); setNotice("");
-    if (!email.trim()) { setError(t.enterEmailFirst); return; }
+    if (!email.trim()) { setLoginMethod("password"); setError(t.enterEmailFirst); return; }
     const supabase = getSupabase();
     if (!supabase) { setError(t.supabaseNotConfigured); return; }
     setBusy(true);
@@ -134,7 +153,7 @@ export default function HostPage() {
       const supabase = getSupabase();
       const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
       const res = await fetch("/api/host/settings", { method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(hostSession ? { "x-host-token": hostSession.token } : {}) },
         body: JSON.stringify(next) });
       const data = await res.json().catch(() => ({}));
       setNotice(res.ok ? (data.demo ? t.savedDemo : t.settingsSaved) : (data.error || t.couldNotSave));
@@ -147,7 +166,7 @@ export default function HostPage() {
       const supabase = getSupabase();
       const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
       const res = await fetch("/api/host/payout-request", { method: "POST",
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(hostSession ? { "x-host-token": hostSession.token } : {}) } });
       const data = await res.json().catch(() => ({}));
       if (res.ok) { setNotice(t.payoutRequested); loadSummary(); }
       else setNotice(data.error || t.couldNotSave);
@@ -158,60 +177,73 @@ export default function HostPage() {
     ? { values: [18, 26, 22, 34, 28, 42, 38], labels: [t.trend6DaysAgo, t.trend3DaysAgo, t.today], note: t.trendDemoNote }
     : { values: [Math.max(s?.earningsTodayInr ?? 0, 1), Math.max(s?.earningsMonthInr ?? 0, 1)], labels: [t.today, t.thisMonth], note: t.trendRealNote };
   const hostName = s?.demo ? t.demoHost : s?.hostName;
+  const signedIn = Boolean(userEmail || hostSession);
+  const identityLabel = userEmail || (hostSession ? `+91 ${hostSession.phone}` : "");
   const inputCls = "mt-1.5 w-full rounded-2xl bg-appbg px-4 py-3 outline-none ring-accent/40 focus:ring-2";
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 pb-4 sm:space-y-5">
       <PageHead eyebrow={t.ownerMode} title={t.hostDashboard} subtitle={t.heroHostSub} icon={Store} right={s?.demo ? <DemoBadge label={t.demoWord} /> : undefined} />
-      {(userEmail || !configured) && s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
-      {userEmail && (
+      {(signedIn || !configured) && s?.demo && <p className="-mt-2 text-sm text-ink/55">{t.demoDashboardNote}</p>}
+      {signedIn && (
         <p className="flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 text-sm font-medium shadow-soft">
-          <span className="truncate">{userEmail}</span>
-          <button onClick={() => getSupabase()?.auth.signOut()} className="hd-tap flex shrink-0 items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white hover:bg-black">
+          <span className="truncate">{identityLabel}</span>
+          <button onClick={() => { setHostSession(null); getSupabase()?.auth.signOut(); }} className="hd-tap flex shrink-0 items-center gap-1.5 rounded-full bg-coal px-3.5 py-2 text-xs font-semibold text-white hover:bg-black">
             <LogOut size={13} aria-hidden /> {t.signOut}
           </button>
         </p>
       )}
 
       {s?.accountStatus === "suspended" && <Banner>{t.accountSuspended}</Banner>}
-      {userEmail && error && <Banner key={error}>{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</Banner>}
+      {signedIn && error && <Banner key={error}>{error}{errorCode && <span className="mt-1 block font-mono text-xs opacity-70">({errorCode})</span>}</Banner>}
 
-      {!userEmail && (
-        <Card>
-          <form onSubmit={signIn}>
-            <h2 className="text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
-            <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
-            <p className="mt-3 text-sm text-ink/55">{configured ? t.loginWithHostAccount : t.supabaseNotSet}</p>
-            {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
-            <label htmlFor="email" className="mt-5 block text-sm font-semibold">{t.email}</label>
-            <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
-            <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
-            <div className="relative">
-              <input id="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
-              <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
-                onClick={() => setShowPassword((v) => !v)}
-                className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
-                {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
-              </button>
+      {!signedIn && (
+        <Card className="!p-4 sm:!p-5">
+          <h2 className="text-lg font-extrabold tracking-tight">{t.ownerLoginTitle}</h2>
+          <p className="text-sm text-ink/55">{t.ownerLoginSub}</p>
+          {loginMethod === "otp" ? (
+            <div className="mt-4">
+              <HostAuthForm mode="login" onDone={loadSummary} />
             </div>
-            <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
-            {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
-            <ul className="mt-5 space-y-2 border-t border-appbg pt-4 text-sm text-ink/70">
-              {[t.hostGets1, t.hostGets2, t.hostGets3].map((line) => (
-                <li key={line} className="flex gap-2.5"><span aria-hidden className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-leaf-50 text-[11px] font-extrabold text-leaf-600">✓</span>{line}</li>
-              ))}
-            </ul>
-            <p className="mt-3 text-[13px] leading-relaxed text-ink/50">{t.hostLoginHelp}</p>
-            <p className="mt-4 text-center text-sm">
-              <button type="button" disabled={busy} onClick={forgotPassword}
-                className="font-semibold text-ink/70 underline disabled:opacity-40">
-                {t.forgotPassword}
-              </button>
-            </p>
-          </form>
+          ) : (
+            <form onSubmit={signIn} className="mt-2">
+              {error && <Banner key={error} className="mt-3 !rounded-2xl !p-3">{error}</Banner>}
+              <label htmlFor="email" className="mt-4 block text-sm font-semibold">{t.email}</label>
+              <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+              <label htmlFor="password" className="mt-4 block text-sm font-semibold">{t.password}</label>
+              <div className="relative">
+                <input id="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} pr-12`} />
+                <button type="button" aria-label={showPassword ? t.hidePassword : t.showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="hd-tap absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 hover:bg-black/5">
+                  {showPassword ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
+                </button>
+              </div>
+              <PillButton loading={busy} className="mt-5">{busy ? t.signingIn : t.signIn}</PillButton>
+              {notice && <Banner tone="success" className="mt-3 !rounded-2xl !p-3">{notice}</Banner>}
+            </form>
+          )}
+          {/* Below sign-in: forgot/reset password AND create account, both visible. */}
+          <div className="mt-5 grid grid-cols-1 gap-2 border-t border-appbg pt-4 min-[380px]:grid-cols-2">
+            <button type="button" disabled={busy} onClick={forgotPassword}
+              className="hd-tap rounded-full bg-ink/5 px-3 py-2.5 text-center text-[13px] font-bold text-ink/75 disabled:opacity-40">
+              {t.forgotPassword}
+            </button>
+            <Link href="/host/signup"
+              className="hd-tap rounded-full bg-coal px-3 py-2.5 text-center text-[13px] font-bold text-white hover:bg-black">
+              {t.createHostAccount}
+            </Link>
+          </div>
+          <p className="mt-3 text-center text-sm">
+            <button type="button"
+              onClick={() => { setLoginMethod(loginMethod === "otp" ? "password" : "otp"); setError(""); }}
+              className="font-semibold text-ink/70 underline">
+              {loginMethod === "otp" ? t.loginWithPassword : t.loginWithOtp}
+            </button>
+          </p>
         </Card>
       )}
 
-      {!userEmail && configured ? null : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
+      {!signedIn && configured ? null : !s ? (<div className="space-y-3" aria-busy="true" aria-label={t.loadingDashboard}><div className="grid grid-cols-2 gap-3"><Skeleton className="h-36" /><Skeleton className="h-36" /></div><Skeleton className="h-52" /><Skeleton className="h-40" /></div>) : (
         <>
           <Reveal><div className="grid grid-cols-2 gap-3">
             <DarkCard className="!p-4">
