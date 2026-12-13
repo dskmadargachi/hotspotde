@@ -28,7 +28,7 @@ function LoginInner() {
   const packParam = params.get("pack");
   const wantsCheckout = params.get("checkout") === "1" && PACKS.some((p) => p.id === packParam);
   const [packId, setPackId] = useState<PackId>(PACKS.some((p) => p.id === packParam) ? (packParam as PackId) : "gb2");
-  const [upiId, setUpiId] = useState(""); const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendIn, setResendIn] = useState(0); // seconds until OTP resend is allowed (1/min)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -103,7 +103,6 @@ function LoginInner() {
   async function checkout(e?: React.FormEvent, chosenId?: PackId) {
     e?.preventDefault(); setError("");
     const pack = PACKS.find((p) => p.id === (chosenId ?? packId))!;
-    if (upiId.trim() && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId.trim())) { setError(t.invalidUpi); return; }
     if (!DEMO && !sessionId) { setError(friendlyError("session_not_found", lang)); return; }
     if (!DEMO && !guestToken) { setGuestSession(null); setError(friendlyError("unauthorized", lang)); setStep("phone"); return; }
     setBusy(true);
@@ -117,7 +116,7 @@ function LoginInner() {
       else {
         const res = await fetch(`${API}/nds/approve`, { method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${guestToken}` },
-          body: JSON.stringify({ sessionId, packId: pack.id, paymentRef, upiId: upiId || undefined }) });
+          body: JSON.stringify({ sessionId, packId: pack.id, paymentRef }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "generic");
         if (data.paymentRef) paymentRef = data.paymentRef;
@@ -151,11 +150,8 @@ function LoginInner() {
       <RoleGate>
       <Stepper steps={[t.stepNumber, t.stepOtp, t.stepPack, t.stepOnline]} current={step === "phone" ? 0 : step === "otp" ? 1 : step === "done" ? 3 : 2} />
       {DEMO && <p><DemoBadge label={`${t.demoBadge} — ${t.anyOtpWorks}`} /></p>}
-      {!sessionId && !DEMO && step !== "done" && (
-        <Card className="!p-3.5">
-          <h2 className="text-sm font-bold">{t.noWifiTitle}</h2>
-          <p className="mt-0.5 text-[13px] leading-snug text-ink/60">{t.noWifiText}</p>
-        </Card>
+      {!sessionId && !DEMO && step === "pack" && (
+        <p className="rounded-2xl bg-white px-4 py-2.5 text-[13px] font-medium leading-snug text-ink/60">{t.noWifiShort}</p>
       )}
       {error && <Banner key={error}>{error}</Banner>}
 
@@ -166,7 +162,7 @@ function LoginInner() {
             <h2 className="text-lg font-bold tracking-tight">{t.enterMobile}</h2><p className="mt-1 text-sm text-ink/55">{t.mobileHint}</p>
             <label htmlFor="phone" className="mt-5 block text-sm font-semibold">{t.mobileLabel}</label>
             <div className="mt-1.5 flex items-center gap-2"><span className="rounded-2xl bg-appbg px-3.5 py-3.5 font-bold">+91</span>
-              <input id="phone" autoFocus inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone}
+              <input id="phone" autoFocus inputMode="numeric" autoComplete="tel" maxLength={10} value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} placeholder="98765 43210" className={inputCls} aria-invalid={phone.length > 0 && !validPhone} /></div>
             <PillButton loading={busy} className="mt-5">{busy ? t.sending : t.sendOtp}</PillButton>
           </form>
@@ -216,11 +212,8 @@ function LoginInner() {
               </span>
               <span className="text-2xl font-extrabold tracking-tight">₹{pack.priceInr}</span>
             </div>
-            <p className="mt-4 text-sm text-ink/55">{t.upiHint} {t.upiOptionalHint}</p>
-            <label htmlFor="upi" className="mt-2 block text-sm font-semibold">{t.upiId}</label>
-            <input id="upi" value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@okhdfcbank" className={`${inputCls} mt-1.5 text-base`} autoComplete="off" />
-            <PillButton loading={busy} className="mt-5">{busy ? t.processing : `${t.payUpi} · ₹${pack.priceInr}`}</PillButton>
-            <p className="mt-2.5 text-center text-[13px] text-ink/50">{t.afterPay}</p>
+            <PillButton loading={busy} className="mt-5">{busy ? t.processing : fmt(t.payAmount, { amount: pack.priceInr })}</PillButton>
+            <p className="mt-2.5 text-center text-[13px] text-ink/50">{t.payLine}</p>
             <p className="mt-3 text-center">
               <button type="button" className="text-sm font-semibold text-ink/70 underline" onClick={() => { setError(""); setStep("pack"); }}>← {t.backToPacks}</button>
             </p>
