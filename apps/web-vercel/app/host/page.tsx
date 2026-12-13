@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import HostAssistant from "@/components/HostAssistant";
 import { Bell, LogOut, MapPin, UserRound, Users, Wallet } from "lucide-react";
 import { BarChart, Card, DarkCard, DemoBadge, Eyebrow, PageHead, PillButton, ProgressRing } from "@/components/ui";
@@ -31,29 +31,52 @@ export default function HostPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState(false);
   const configured = isSupabaseConfigured();
+  // Whether the initial auth check has finished, and whether it found a
+  // session. Demo figures may only be shown once we know the visitor is
+  // logged out — never while auth is still resolving or after login.
+  const authRef = useRef<{ resolved: boolean; signedIn: boolean }>({ resolved: false, signedIn: false });
 
   const loadSummary = useCallback(async () => {
+    const supabase = getSupabase();
+    if (!supabase) { setSummary(DEMO_SUMMARY); return; }
+    const session = (await supabase.auth.getSession()).data.session;
+    if (!session) {
+      // Logged out (once auth has resolved): show the demo dashboard.
+      // Before auth resolves, do nothing — a session may still appear, and
+      // an unauthenticated fetch would 401 and wrongly trigger demo data.
+      if (authRef.current.resolved && !authRef.current.signedIn) setSummary(DEMO_SUMMARY);
+      return;
+    }
     try {
-      const supabase = getSupabase();
-      const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : undefined;
-      const res = await fetch("/api/host/summary", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const res = await fetch("/api/host/summary", { headers: { Authorization: `Bearer ${session.access_token}` } });
       if (!res.ok) throw new Error("summary failed");
       setSummary(await res.json());
+      setError("");
     } catch {
-      // Demo data only when logged out / unconfigured — a logged-in host whose
-      // summary fails must not be shown fake earnings as if they were real.
-      const supabase = getSupabase();
-      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
-      if (session) setError(t.dashboardLoadError);
-      else setSummary(DEMO_SUMMARY);
+      // A logged-in host whose summary fails must not keep seeing demo
+      // figures as if they were real: clear them and show the error.
+      const current = (await supabase.auth.getSession()).data.session;
+      if (current) { setSummary(null); setError(t.dashboardLoadError); }
+      else if (authRef.current.resolved && !authRef.current.signedIn) setSummary(DEMO_SUMMARY);
     }
   }, [t.dashboardLoadError]);
 
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) { setSummary(DEMO_SUMMARY); return; }
-    supabase.auth.getSession().then(({ data }) => { setUserEmail(data.session?.user.email ?? null); loadSummary(); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => { setUserEmail(session?.user.email ?? null); loadSummary(); });
+    supabase.auth.getSession().then(({ data }) => {
+      authRef.current = { resolved: true, signedIn: Boolean(data.session) };
+      setUserEmail(data.session?.user.email ?? null);
+      loadSummary();
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      authRef.current = { resolved: true, signedIn: Boolean(session) };
+      setUserEmail(session?.user.email ?? null);
+      // On login, drop any demo figures immediately instead of leaving
+      // them on screen until (or unless) the real summary arrives.
+      if (session) { setSummary((prev) => (prev?.demo ? null : prev)); setError(""); }
+      loadSummary();
+    });
     // Live router status via Supabase Realtime on `routers` table (graceful fallback: polling summary).
     const channel = supabase.channel("routers-status")
       .on("postgres_changes", { event: "*", schema: "public", table: "routers" }, (payload) => {
@@ -125,6 +148,8 @@ export default function HostPage() {
           </button>
         </p>
       )}
+
+      {userEmail && error && <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
 
       {!userEmail && (
         <Card>
