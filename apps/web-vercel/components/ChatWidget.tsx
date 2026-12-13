@@ -69,6 +69,7 @@ export default function ChatWidget() {
     return () => { clearTimeout(show); clearTimeout(hide); };
   }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const swipeY = useRef<number | null>(null);
   const seenStuck = useRef<Set<string>>(new Set());
   // Draggable floating button: pos = top-left in px, null = default corner.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -154,41 +155,35 @@ export default function ChatWidget() {
     finally { setBusy(false); }
   }
 
+  const onLeft = !!(pos && typeof window !== "undefined" && pos.x < window.innerWidth / 2);
   return (
-    <div className={`fixed z-50 flex flex-col gap-2 ${pos && pos.x < (typeof window !== "undefined" ? window.innerWidth / 2 : 9999) ? "items-start" : "items-end"}`}
-      style={pos ? { left: pos.x, top: open ? Math.max(8, Math.min(pos.y, window.innerHeight - 580)) : pos.y } : { right: 12, bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}>
-      {intro && !open && !stuck && (
-        <div className="hd-pop relative max-w-[15rem] rounded-3xl rounded-br-md bg-white p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl ring-1 ring-black/5">
-          <button onClick={() => { dismissIntro(); setOpen(true); }} className="text-left">{s.intro}</button>
-          <button aria-label={s.close} onClick={dismissIntro} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
-        </div>
-      )}
-      {stuck && !open && (
-        <div className="hd-pop relative max-w-[16rem] rounded-3xl rounded-br-md bg-white p-3.5 pr-8 text-sm leading-relaxed shadow-xl ring-1 ring-black/5">
-          <p className="font-bold">{s.stuckTitle}</p>
-          <p className="mt-0.5 text-ink/70">{stuck}</p>
-          <button onClick={() => { setOpen(true); send(stuck); }} className="mt-2 font-semibold text-accent underline">
-            {s.title} →
-          </button>
-          <button aria-label={s.close} onClick={() => setStuck(null)} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
-        </div>
+    <>
+      {open && (
+        <button aria-label={s.close} onClick={() => setOpen(false)}
+          className="hd-fade-in fixed inset-0 z-40 cursor-default bg-black/25 backdrop-blur-[6px]" />
       )}
       {open && (
-        <section aria-label={s.title} className="hd-pop flex h-[min(28rem,calc(100dvh-10rem))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl ring-1 ring-black/5">
-          <header className="flex items-center gap-3 bg-coal px-4 py-3.5 text-white">
-            <span className="relative grid h-10 w-10 place-items-center rounded-2xl bg-white/10">
+        <section aria-label={s.title}
+          style={{ transformOrigin: onLeft ? "bottom left" : "bottom right" }}
+          className="hd-chat-in fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex h-[min(58dvh,30rem)] max-h-[calc(100dvh-7.5rem)] w-auto max-w-[22rem] flex-col overflow-hidden rounded-[2rem] border border-white/60 bg-white/75 shadow-[0_24px_60px_rgba(23,26,33,0.28)] backdrop-blur-2xl backdrop-saturate-150">
+          <header
+            onTouchStart={(e) => { swipeY.current = e.touches[0].clientY; }}
+            onTouchEnd={(e) => { if (swipeY.current !== null && e.changedTouches[0].clientY - swipeY.current > 60) setOpen(false); swipeY.current = null; }}
+            className="relative flex shrink-0 touch-pan-x items-center gap-3 border-b border-white/40 bg-coal/85 px-4 py-3 text-white backdrop-blur-xl">
+            <span aria-hidden className="absolute left-1/2 top-1.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/30" />
+            <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/20">
               <Wifi size={20} aria-hidden />
               <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-coal" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-bold leading-tight">{s.title}</p>
-              <p className="text-xs text-white/60">{s.online}</p>
+              <p className="truncate font-bold leading-tight">{s.title}</p>
+              <p className="text-xs text-white/70">{s.online}</p>
             </div>
-            <button aria-label={s.close} onClick={() => setOpen(false)} className="hd-tap grid h-9 w-9 place-items-center rounded-full bg-white/10"><X size={17} /></button>
+            <button aria-label={s.close} onClick={() => setOpen(false)} className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 ring-1 ring-white/25"><X size={18} /></button>
           </header>
-          <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-appbg/60 p-3.5" aria-live="polite">
+          <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3.5" aria-live="polite">
             {msgs.map((m, i) => (
-              <p key={i} className={`hd-pop max-w-[88%] whitespace-pre-wrap rounded-3xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "ml-auto rounded-br-md bg-coal text-white" : "rounded-bl-md bg-white shadow-sm"}`}>{m.text}</p>
+              <p key={i} className={`hd-pop max-w-[88%] whitespace-pre-wrap rounded-3xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "ml-auto rounded-br-md bg-coal/90 text-white backdrop-blur" : "rounded-bl-md bg-white/85 shadow-sm ring-1 ring-white/60 backdrop-blur"}`}>{m.text}</p>
             ))}
             {busy && (
               <p className="flex items-center gap-1.5 px-2 text-sm text-ink/50" aria-label={s.thinking}>
@@ -198,31 +193,50 @@ export default function ChatWidget() {
             {!msgs.some((m) => m.role === "user") && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {quick.map((q) => (
-                  <button key={q} onClick={() => send(q)} className="hd-tap rounded-full bg-white px-3 py-1.5 text-xs font-semibold shadow-sm ring-1 ring-black/5">{q}</button>
+                  <button key={q} onClick={() => send(q)} className="hd-tap rounded-full bg-white/75 px-3 py-1.5 text-xs font-semibold shadow-sm ring-1 ring-white/70 backdrop-blur">{q}</button>
                 ))}
               </div>
             )}
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-center gap-2 border-t border-black/5 p-3">
+          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex shrink-0 items-center gap-2 border-t border-white/50 bg-white/50 p-3 backdrop-blur-xl">
             <label className="sr-only" htmlFor="hd-chat-q">{s.placeholder}</label>
             <input id="hd-chat-q" value={input} onChange={(e) => setInput(e.target.value)} placeholder={s.placeholder} autoComplete="off"
-              className="min-w-0 flex-1 rounded-full bg-appbg px-4 py-2.5 text-sm outline-none ring-accent/40 focus:ring-2" />
-            <button disabled={busy} aria-label={s.send} className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-coal text-white disabled:opacity-50">
+              className="min-w-0 flex-1 rounded-full bg-white/85 px-4 py-2.5 text-base outline-none ring-accent/40 backdrop-blur focus:ring-2 sm:text-sm" />
+            <button disabled={busy} aria-label={s.send} className="hd-tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-coal text-white shadow-lg disabled:opacity-50">
               <Send size={16} aria-hidden />
             </button>
           </form>
         </section>
       )}
-      <button aria-label={s.open} aria-expanded={open}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-        onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setOpen((o) => !o); setStuck(null); dismissIntro(); }}
-        className="hd-tap group relative grid h-11 w-11 touch-none select-none place-items-center rounded-full bg-coal text-white shadow-xl shadow-black/25">
-        <span aria-hidden className="hd-chat-ping absolute inset-0 rounded-full bg-accent/40" />
-        <span className="hd-bob relative grid place-items-center">
-          {open ? <X size={20} aria-hidden /> : <MessageCircle size={20} aria-hidden />}
-        </span>
-        <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-white" />
-      </button>
-    </div>
+      <div className="fixed z-50 h-11 w-11"
+        style={pos ? { left: pos.x, top: pos.y } : { right: 12, bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}>
+        {intro && !open && !stuck && (
+          <div className={`hd-pop absolute bottom-[calc(100%+0.5rem)] w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm font-medium leading-relaxed shadow-xl backdrop-blur-xl`}>
+            <button onClick={() => { dismissIntro(); setOpen(true); }} className="text-left">{s.intro}</button>
+            <button aria-label={s.close} onClick={dismissIntro} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
+          </div>
+        )}
+        {stuck && !open && (
+          <div className={`hd-pop absolute bottom-[calc(100%+0.5rem)] w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-3xl ${onLeft ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"} border border-white/60 bg-white/85 p-3.5 pr-8 text-sm leading-relaxed shadow-xl backdrop-blur-xl`}>
+            <p className="font-bold">{s.stuckTitle}</p>
+            <p className="mt-0.5 text-ink/70">{stuck}</p>
+            <button onClick={() => { setOpen(true); send(stuck); }} className="mt-2 font-semibold text-accent underline">
+              {s.title} →
+            </button>
+            <button aria-label={s.close} onClick={() => setStuck(null)} className="absolute right-2 top-2 text-ink/40"><X size={16} /></button>
+          </div>
+        )}
+        <button aria-label={s.open} aria-expanded={open}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+          onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setOpen((o) => !o); setStuck(null); dismissIntro(); }}
+          className="hd-tap group relative grid h-11 w-11 touch-none select-none place-items-center rounded-full border border-white/30 bg-coal/90 text-white shadow-xl shadow-black/25 backdrop-blur-xl">
+          <span aria-hidden className="hd-chat-ping absolute inset-0 rounded-full bg-accent/40" />
+          <span className="hd-bob relative grid place-items-center">
+            {open ? <X size={20} aria-hidden /> : <MessageCircle size={20} aria-hidden />}
+          </span>
+          <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-white" />
+        </button>
+      </div>
+    </>
   );
 }
