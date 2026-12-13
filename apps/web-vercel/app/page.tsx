@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, BadgeIndianRupee, Check, EyeOff, Gauge, MessageCircle, PlugZap, ShieldCheck, SlidersHorizontal, Store, TrendingUp, Users, Wallet, Wifi } from "lucide-react";
+import { ArrowRight, BadgeIndianRupee, EyeOff, Gauge, MessageCircle, PlugZap, ShieldCheck, SlidersHorizontal, Store, Wallet, Wifi } from "lucide-react";
 import { Card, DarkCard, PillLink } from "@/components/ui";
 import { useRole } from "@/components/RoleProvider";
 import { Skeleton } from "@/components/motion";
 import { useLang } from "@/components/LanguageProvider";
-import { CountUp, Reveal } from "@/components/motion";
+import { Reveal } from "@/components/motion";
 
 export default function Home() {
   const { t } = useLang();
@@ -126,47 +126,6 @@ export default function Home() {
         ))}
         <PillLink href="/packs">{t.seeAllPacks}</PillLink>
       </section></Reveal>}
-
-      {/* ------------------------------------------- demo earnings card */}
-      <Reveal><div className="relative mx-auto max-w-[320px]">
-      <span className="absolute -left-3 top-24 z-10 flex items-center gap-1.5 rounded-2xl bg-white px-3 py-2 text-xs font-bold shadow-card"><span aria-hidden className="grid h-6 w-6 place-items-center rounded-lg bg-coal text-white">₹</span>{t.todayChip}</span>
-      <span className="absolute -right-3 top-44 z-10 flex items-center gap-1.5 rounded-2xl bg-white px-3 py-2 text-xs font-bold shadow-card"><Wallet size={14} aria-hidden className="text-leaf-600" />{t.payoutSent}</span>
-      <span className="absolute -left-3 bottom-24 z-10 flex items-center gap-1.5 rounded-2xl bg-white px-3 py-2 text-xs font-bold shadow-card"><span aria-hidden className="h-2 w-2 rounded-full bg-leaf-500" />{t.liveGuests}</span>
-      <div className="rounded-[2.4rem] bg-coal p-2 shadow-card">
-      <div className="rounded-[2rem] bg-appbg px-3 pb-4 pt-2.5">
-        <div aria-hidden className="mx-auto mb-3 h-5 w-24 rounded-full bg-coal" />
-        <DarkCard className="!p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">{t.demoEarningsMonth}</p>
-              <p className="mt-1.5 text-[34px] font-extrabold leading-none tracking-tight"><CountUp value={1180} prefix="₹" /></p>
-            </div>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-leaf-600 px-2.5 py-1 text-[11px] font-bold text-white">
-              <TrendingUp size={13} aria-hidden className="hd-bob" /> {t.todayChip}
-            </span>
-          </div>
-          <svg viewBox="0 0 100 28" className="mt-3 h-9 w-full" preserveAspectRatio="none" aria-hidden>
-            <defs>
-              <linearGradient id="hero-trend-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#22c55e" stopOpacity="0.35" />
-                <stop offset="1" stopColor="#22c55e" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <polygon points="0,22 18,18 36,20 54,12 72,14 100,5 100,28 0,28" fill="url(#hero-trend-fill)" />
-            <polyline points="0,22 18,18 36,20 54,12 72,14 100,5" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="hd-draw" style={{ ["--hd-dash" as string]: 160 }} />
-          </svg>
-        </DarkCard>
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-white p-3 shadow-soft">
-          <span className="text-sm font-bold">{t.sharingOn}</span>
-          <span aria-hidden className="flex h-7 w-12 items-center rounded-full bg-coal px-1"><span className="ml-auto h-5 w-5 rounded-full bg-white" /></span>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl bg-white p-3 shadow-soft"><p className="text-[10px] text-ink/50">{t.guestsNow}</p><p className="mt-0.5 text-base font-extrabold">3</p></div>
-          <div className="rounded-2xl bg-white p-3 shadow-soft"><p className="text-[10px] text-ink/50">{t.sharedData}</p><p className="mt-0.5 text-base font-extrabold">42 GB</p></div>
-        </div>
-      </div>
-      </div>
-    </div></Reveal>
 
       <Reveal delay={60}><section className="px-1">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink/40">{t.calcEyebrow}</p>
