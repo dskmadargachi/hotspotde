@@ -24,27 +24,28 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="space-y-3 py-4">
-      {/* Top row on every page: language toggle, with the
-          Dashboard / Owner-login pill right beside it. */}
-      <div className="flex items-center justify-between gap-2">
+    <header className="py-3.5">
+      {/* One line on every page: logo, language toggle, and the
+          Dashboard / Owner-login pill. The "Hotspot De" wordmark only
+          appears when the row is wide enough to hold all three. */}
+      <div className="flex items-center justify-between gap-1.5">
+        <Link href="/" aria-label="Hotspot De" className="flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
+          <Logo size={36} />
+          <span className="hidden whitespace-nowrap min-[440px]:inline">Hotspot De</span>
+        </Link>
         <LanguageSwitcher />
         {signedIn === null ? (
-          <span aria-hidden className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-coal px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-soft">
-            <Store size={15} aria-hidden /> {t.ownerLogin}
+          <span aria-hidden className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-2.5 py-2 text-xs font-semibold text-white opacity-0 shadow-soft">
+            <Store size={14} aria-hidden /> {t.ownerLogin}
           </span>
         ) : (
-          <Link href="/host" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-coal px-3 py-2 text-xs font-semibold text-white shadow-soft">
+          <Link href="/host" className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-coal px-2.5 py-2 text-xs font-semibold text-white shadow-soft">
             {signedIn
-              ? <><LayoutDashboard size={15} aria-hidden /> {t.ownerDashboard}</>
-              : <><Store size={15} aria-hidden /> {t.ownerLogin}</>}
+              ? <><LayoutDashboard size={14} aria-hidden /> {t.ownerDashboard}</>
+              : <><Store size={14} aria-hidden /> {t.ownerLogin}</>}
           </Link>
         )}
       </div>
-      <Link href="/" className="flex w-fit items-center gap-2.5 font-extrabold tracking-tight">
-        <Logo size={40} />
-        Hotspot De
-      </Link>
     </header>
   );
 }
