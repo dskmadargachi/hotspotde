@@ -142,6 +142,26 @@ cloudflared tunnel run hotspotde-wa
 # only the Worker can reach wa-internal.hotspotde.in, on top of x-api-secret.
 ```
 
+## Run on Android / Termux (current production setup)
+
+The service runs on a spare Android phone in Termux, exposed through an
+ngrok static-domain tunnel to port 3002. Use the auto-restart loop so a
+crash never leaves OTPs down until someone notices:
+
+```bash
+cd ~/hotspotde && git pull
+cd apps/wa-baileys-otp
+npm install        # only when dependencies changed
+npm run build
+bash start-termux.sh
+```
+
+`start-termux.sh` takes a wake-lock and restarts `npm start` 5 seconds
+after any exit. Keep the ngrok tunnel running in a second Termux session,
+keep the phone charged, and exempt Termux from battery optimisation.
+Verify with the tunnel `/health` URL — expect
+`"whatsappConnected":true`.
+
 ## Run it permanently
 
 ### Docker

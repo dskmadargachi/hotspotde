@@ -8,6 +8,19 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config.logLevel);
 
+  // Baileys can throw asynchronously from deep inside its message-retry /
+  // decrypt machinery (e.g. Boom 'bad-request' in assertSessions via
+  // sendRetryRequest) with no caller to catch it. Such errors must never
+  // kill the OTP service: log and keep running; the socket reconnect
+  // logic and /health state handle recovery. Truly fatal startup errors
+  // (bad config, port in use) still exit explicitly below.
+  process.on('unhandledRejection', (reason) => {
+    logger.error({ err: reason }, 'Unhandled promise rejection (ignored, service continues)');
+  });
+  process.on('uncaughtException', (err) => {
+    logger.error({ err }, 'Uncaught exception (ignored, service continues)');
+  });
+
   const whatsapp = new WhatsAppManager(config.authDir, logger);
   const app = createApp(config, whatsapp, logger);
 

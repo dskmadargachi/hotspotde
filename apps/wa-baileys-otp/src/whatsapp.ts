@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
+  isJidBroadcast,
+  isJidNewsletter,
   useMultiFileAuthState,
   type WASocket,
 } from '@whiskeysockets/baileys';
@@ -111,12 +113,42 @@ export class WhatsAppManager {
       browser: ['Hotspot De OTP', 'Chrome', '1.0.0'],
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      // OTP sender only: ignore status/broadcast/newsletter traffic, whose
+      // decrypt/retry handling is a common source of Boom 'bad-request'
+      // crashes inside Baileys.
+      shouldIgnoreJid: (jid) =>
+        Boolean(isJidBroadcast(jid) || isJidNewsletter(jid) || jid === 'status@broadcast'),
+      // We don't store sent messages; returning undefined makes Baileys
+      // skip retry-resend instead of failing in assertSessions.
+      getMessage: async () => undefined,
     });
     this.sock = sock;
 
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', () => {
+      Promise.resolve(saveCreds()).catch((err) =>
+        this.logger.warn({ err }, 'Failed to persist WhatsApp credentials'),
+      );
+    });
+
+    // Incoming messages are irrelevant for an OTP sender; swallow events
+    // (and any decrypt errors surfaced through them) so they can't crash us.
+    sock.ev.on('messages.upsert', () => {});
 
     sock.ev.on('connection.update', (update) => {
+      try {
+        this.handleConnectionUpdate(sock, state, update);
+      } catch (err) {
+        this.logger.error({ err }, 'Error handling WhatsApp connection update (ignored)');
+      }
+    });
+  }
+
+  private handleConnectionUpdate(
+    sock: WASocket,
+    state: Awaited<ReturnType<typeof useMultiFileAuthState>>['state'],
+    update: Partial<import('@whiskeysockets/baileys').ConnectionState>,
+  ): void {
+    {
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
@@ -170,7 +202,7 @@ export class WhatsAppManager {
 
         this.scheduleReconnect(statusCode);
       }
-    });
+    }
   }
 
   private scheduleReconnect(statusCode?: number): void {
