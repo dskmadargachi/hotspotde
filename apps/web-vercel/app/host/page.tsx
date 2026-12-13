@@ -203,14 +203,14 @@ export default function HostPage() {
                 {t.routerWord} {s.routerOnline ? t.online : t.offline}
               </p>
             </DarkCard>
-            <DarkCard className="!p-4">
-              <Eyebrow dark>{t.guestsNow}</Eyebrow>
+            <Card className="!p-4">
+              <Eyebrow>{t.guestsNow}</Eyebrow>
               <div className="mt-2 flex items-center gap-3">
                 <p className="text-[28px] font-bold leading-none tracking-tight"><CountUp value={s.guestsNow} /></p>
-                <Users size={20} aria-hidden className="hd-bob text-white/50" />
+                <Users size={20} aria-hidden className="text-ink/40" />
               </div>
-              <p className="mt-2 break-words text-xs leading-relaxed text-white/55">{s.guestIds.join(", ") || t.noGuestsYet} ({t.anonymised})</p>
-            </DarkCard>
+              <p className="mt-2 break-words text-xs leading-relaxed text-ink/55">{s.guestIds.join(", ") || t.noGuestsYet} ({t.anonymised})</p>
+            </Card>
           </div></Reveal>
 
           <Card>
@@ -280,10 +280,10 @@ export default function HostPage() {
           </Card>
 
           <Card>
-            <div className="-mx-5 -mt-5 mb-4 flex items-center gap-3 rounded-t-3xl bg-coal px-5 py-4 text-white">
-              <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10"><UserRound size={20} /></span>
+            <div className="mb-4 flex items-center gap-3">
+              <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-coal text-white"><UserRound size={20} /></span>
               <div><h2 className="font-extrabold tracking-tight">{hostName}</h2>
-              <p className="text-xs font-semibold text-emerald-300">{t.kyc}: {s.demo ? t.demoWord : t.verified} · {t.upiPayout}</p></div>
+              <p className="text-xs font-semibold text-leaf-700">{t.kyc}: {s.demo ? t.demoWord : t.verified} · {t.upiPayout}</p></div>
             </div>
             <h2 className="sr-only">{t.profile}</h2>
             <dl className="mt-3 space-y-2.5 text-sm">
