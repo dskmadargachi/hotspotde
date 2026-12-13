@@ -108,7 +108,9 @@ export default function MyWifiPage() {
             </section></Reveal>
           )}
 
-          <PillLink href="/packs">{t.buyPackCta}</PillLink>
+          {state.kind === "ready" && state.summary.current && (
+            <PillLink href="/packs">{t.buyPackCta}</PillLink>
+          )}
         </>
       ) : (
         <>
