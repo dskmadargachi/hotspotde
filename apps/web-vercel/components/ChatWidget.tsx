@@ -156,6 +156,9 @@ export default function ChatWidget() {
   }
 
   const onLeft = !!(pos && typeof window !== "undefined" && pos.x < window.innerWidth / 2);
+  // Chatbot is for signed-in users only (guest, host/owner, or admin).
+  // Logged-out visitors never see the bubble, intro, or panel.
+  if (kind === "visitor") return null;
   return (
     <>
       {open && (
