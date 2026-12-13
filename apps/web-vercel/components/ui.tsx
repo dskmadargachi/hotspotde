@@ -16,7 +16,7 @@ export function DarkCard({ children, className = "" }: { children: ReactNode; cl
 }
 
 
-const pillCls = "group hd-tap flex w-full items-center justify-between gap-3 rounded-full bg-coal py-2 pl-5 pr-2 text-left text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50";
+const pillCls = "group hd-tap flex min-h-[52px] w-full items-center justify-between gap-3 rounded-full bg-coal py-2 pl-5 pr-2 text-left text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50";
 function ArrowCircle({ light = false }: { light?: boolean }) {
   return (
     <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition-transform duration-300 group-hover:translate-x-1 ${light ? "bg-coal text-white" : "bg-white text-coal"}`}>
