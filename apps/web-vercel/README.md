@@ -1,7 +1,9 @@
-# Hotspot De — Web (Vercel)
+# Hotspot De — Web portal
 
 Next.js (App Router, TypeScript, Tailwind) frontend + server route handlers for
-**portal.hotspotde.in**. Free-tier friendly: deploy on Vercel Hobby.
+**portal.hotspotde.in**. Deploying on **Cloudflare Workers** via the
+`@opennextjs/cloudflare` adapter; Vercel remains a working fallback
+(`npm run build` is unchanged) until Cloudflare is verified live.
 
 ## Routes
 | Route | What |
@@ -31,7 +33,62 @@ npm run dev                  # http://localhost:3000/login?session=demo
 npm run build                # production build check
 ```
 
-## Deploy (Vercel free tier)
+## Deploy (Cloudflare Workers, via Workers Builds from GitHub)
+Worker name: `hotspotde-portal` (see `wrangler.jsonc`). In Cloudflare dashboard
+→ Workers & Pages → Create → Workers → Import a repository
+(`dskmadargachi/hotspotde`), then set:
+
+| Setting | Value |
+|---|---|
+| Root directory | `apps/web-vercel` |
+| Build command | `npm run build:cf` |
+| Deploy command | `npx wrangler deploy` |
+| Node.js version | 22 (or newer; wrangler 4 requires ≥ 22.19) |
+
+Environment variables — set **every** name below in two places:
+1. **Build variables** (Workers Builds settings): at minimum all `NEXT_PUBLIC_*`
+   (Next.js inlines them into the browser bundle at build time). Setting all
+   names here too is harmless and keeps builds identical to Vercel.
+2. **Runtime variables/secrets** (Worker → Settings → Variables and secrets):
+   all names; mark the server-only ones as **Secret** (encrypted).
+
+| Name | Kind |
+|---|---|
+| `NEXT_PUBLIC_API_BASE_URL` | public — edge API base, e.g. `https://hotspotde-api.rajesh-b8a.workers.dev` |
+| `NEXT_PUBLIC_SUPABASE_URL` | public |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public |
+| `NEXT_PUBLIC_SUPABASE_PROXY_URL` | public, optional |
+| `NEXT_PUBLIC_ADMIN_EMAILS` | public |
+| `DATABASE_URL` | secret (Neon pooled connection string) |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret |
+| `ADMIN_EMAILS` | secret |
+| `ADMIN_MODE_SECRET` | secret |
+| `GUEST_JWT_SECRET` | secret — same value as the edge Worker's secret of this name |
+| `HOST_SESSION_SECRET` | secret |
+| `GEMINI_API_KEY` | secret |
+| `GEMINI_MODEL` | plain var, e.g. `gemini-3.5-flash-lite` |
+| `RESEND_API_KEY` | secret |
+| `RESEND_FROM` | plain var |
+| `EMAIL_WEBHOOK_SECRET` | secret |
+| `RAZORPAY_WEBHOOK_SECRET` | secret |
+
+Local Workers-runtime check: `cp .dev.vars.example .dev.vars` (fill values),
+then `npm run preview`. `npm run deploy` deploys directly with wrangler
+(needs `wrangler login`); normal path is Workers Builds on git push.
+
+After the first Cloudflare deploy, before switching traffic:
+- Add the new `*.workers.dev` portal URL (and later `portal.hotspotde.in`) to
+  Supabase Auth → URL Configuration (Site URL + Redirect URLs).
+- Add the new portal origin to the edge Worker's CORS allowlist
+  (`apps/edge-worker`) — currently it allows the Vercel origin.
+- Keep the Vercel deployment running until the Cloudflare URL passes the same
+  checks (guest OTP, host login, admin, chatbot).
+
+Notes: no ISR is used, so the OpenNext cache is the read-only static-assets
+cache (`open-next.config.ts`) — no R2 bucket needed. `node:crypto`
+(`scryptSync`, HMAC, `timingSafeEqual`) runs via `nodejs_compat`.
+
+## Deploy (Vercel free tier, fallback)
 1. Import the monorepo in Vercel, set **Root Directory** to `apps/web-vercel`.
 2. Add every variable from `.env.example` in Project → Settings → Environment Variables
    (`NEXT_PUBLIC_*` are browser-visible; the rest stay server-only — never prefix secrets with `NEXT_PUBLIC_`).

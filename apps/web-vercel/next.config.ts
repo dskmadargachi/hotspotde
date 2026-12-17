@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   async headers() {
@@ -12,3 +13,6 @@ const nextConfig: NextConfig = {
   },
 };
 export default nextConfig;
+// Makes Cloudflare bindings available under `next dev`; no-op in production
+// builds (Vercel and Cloudflare alike).
+initOpenNextCloudflareForDev();

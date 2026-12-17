@@ -1,0 +1,1 @@
+{"dependencies":{"@whiskeysockets/baileys":"6.7.24","pino":"9.5.0"},"description":"Baileys OTP sender running inside the Android app via nodejs-mobile (Node 18). Polls the Cloudflare Worker for jobs; no inbound server, no tunnel.","main":"main.js","name":"hotspotde-wa-otp-node","private":true,"version":"0.1.0"}

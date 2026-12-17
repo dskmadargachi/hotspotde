@@ -6,3 +6,11 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .vercel/
+
+# Cloudflare / OpenNext
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+cloudflare-env.d.ts

@@ -1,0 +1,28 @@
+# Copy to .dev.vars for local `npm run preview` (Workers runtime) and set the
+# same names in Cloudflare: Workers > hotspotde-portal > Settings >
+# Variables and secrets. NEVER commit real values (.dev.vars is gitignored).
+# NEXT_PUBLIC_* are browser-visible and must ALSO be set as build variables in
+# Workers Builds (Next.js inlines them at build time).
+
+NEXTJS_ENV=development
+
+# Public (browser-visible)
+NEXT_PUBLIC_API_BASE_URL=https://hotspotde-api.rajesh-b8a.workers.dev
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_SUPABASE_PROXY_URL=
+NEXT_PUBLIC_ADMIN_EMAILS=
+
+# Server-only secrets
+DATABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+ADMIN_EMAILS=
+ADMIN_MODE_SECRET=
+GUEST_JWT_SECRET=
+HOST_SESSION_SECRET=
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+RESEND_API_KEY=
+RESEND_FROM=payouts@hotspotde.in
+EMAIL_WEBHOOK_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
